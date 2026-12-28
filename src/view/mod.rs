@@ -218,7 +218,17 @@ impl FilesView {
         };
         match entry.kind {
             Kind::Folder | Kind::Link => self.visit(self.active, entry.path, Visit::Push, cx),
-            Kind::File => cx.open_with_system(&entry.path),
+            Kind::File => match bd_files::open_viewer::open(&entry.path) {
+                Ok(true) => {
+                    self.status = "Started Baby Dragon Viewer".into();
+                    cx.notify();
+                }
+                Ok(false) => cx.open_with_system(&entry.path),
+                Err(error) => {
+                    self.status = format!("Cannot open Viewer: {error}");
+                    cx.notify();
+                }
+            },
             Kind::Other => {
                 self.status = "Special files cannot be opened".into();
                 cx.notify();

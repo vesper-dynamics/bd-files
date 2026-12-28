@@ -4,3 +4,5 @@ pub mod navigation;
 pub mod operations;
 pub mod preview;
 pub mod trash;
+
+pub mod open_viewer;

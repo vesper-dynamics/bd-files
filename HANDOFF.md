@@ -1,5 +1,9 @@
 # Development checkpoint · 0.5.0-dev
 
+Explicit regular PNG/JPEG/WebP/GIF/PDF activation routes to bd-viewer on PATH
+or the sibling development build. No shell command, no automatic launch from
+preview. Unsupported file types and missing viewer retain system opening.
+
 Window chrome correction: use the shared draggable titlebar, double-click
 maximize, minimize/maximize/close controls and client resize grips. Headless
 and isolated Wayland render passed with frame controls visible; physical

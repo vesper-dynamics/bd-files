@@ -2,6 +2,8 @@
 
 ## 0.5.0-dev
 
+- Explicit image/PDF activation routes to bd-viewer when available; preserves system opener fallback.
+
 - Preview is opt-in and off by default; disabling it releases preview contents.
 
 - Shared native titlebar, drag region, window buttons and edge/corner resize grips.

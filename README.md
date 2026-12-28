@@ -8,6 +8,9 @@ instant fuzzy filtering and an optional bounded image/text preview (off by defau
 
 [Architecture](docs/architecture.md) · [Verification](HANDOFF.md) · [Roadmap](ROADMAP.md)
 
+Image and PDF activation explicitly launches [bd-viewer](https://github.com/vesper-dynamics/bd-viewer)
+when available (including sibling development binaries), otherwise the configured system opener.
+
 ## Try it
 
 Clone [bd-gui](https://github.com/vesper-dynamics/bd-gui) and its dependencies
