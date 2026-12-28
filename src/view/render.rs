@@ -7,7 +7,8 @@ use bd_files::{
 };
 use bd_gui::{
     ActionAvailability, ButtonVariant, Icon, Role, action_button, button_variant, col, color,
-    divider_h, divider_v, icon_view, keyboard_group, row, section_label,
+    divider_h, divider_v, drag_spacer, icon_button, icon_view, keyboard_group, resize_grips, row,
+    section_label, titlebar_shell,
 };
 use gpui::{AnyElement, Context, Div, IntoElement, SharedString, Window, div, prelude::*, px};
 
@@ -26,6 +27,66 @@ fn muted(text: impl Into<SharedString>) -> Div {
 }
 
 impl FilesView {
+    fn chrome(&self, window: &Window) -> Div {
+        let client = matches!(
+            window.window_decorations(),
+            gpui::Decorations::Client { .. }
+        );
+        let controls = window.window_controls();
+        let maximized = window.is_maximized();
+        let brand = row()
+            .h_full()
+            .px_2()
+            .gap_2()
+            .child(icon_view(Icon::Files, 18., Role::Accent))
+            .child(
+                div()
+                    .text_color(color(Role::Body))
+                    .child("Baby Dragon Files"),
+            )
+            .when(client, |d| {
+                d.on_mouse_down(gpui::MouseButton::Left, |event, window, _| {
+                    if event.click_count == 2 {
+                        window.zoom_window();
+                    } else {
+                        window.start_window_move();
+                    }
+                })
+                .on_mouse_down(gpui::MouseButton::Right, |event, window, _| {
+                    window.show_window_menu(event.position)
+                })
+            });
+        titlebar_shell()
+            .child(brand)
+            .child(drag_spacer(client))
+            .when(client, |d| {
+                d.when(controls.minimize, |d| {
+                    d.child(
+                        icon_button("win-min", Icon::Minimize, "Minimize", false)
+                            .on_click(|_, w, _| w.minimize_window()),
+                    )
+                })
+                .when(controls.maximize, |d| {
+                    d.child(
+                        icon_button(
+                            "win-max",
+                            if maximized {
+                                Icon::Restore
+                            } else {
+                                Icon::Maximize
+                            },
+                            if maximized { "Restore" } else { "Maximize" },
+                            false,
+                        )
+                        .on_click(|_, w, _| w.zoom_window()),
+                    )
+                })
+                .child(
+                    icon_button("win-close", Icon::Close, "Close window", false)
+                        .on_click(|_, w, _| w.remove_window()),
+                )
+            })
+    }
     fn top(&self, cx: &mut Context<Self>) -> Div {
         let busy = self.tab().busy;
         let ready = !busy && !self.effect_busy;
@@ -41,9 +102,12 @@ impl FilesView {
             .child(
                 row()
                     .gap_2()
-                    .child(icon_view(Icon::Files, 22., Role::Accent))
-                    .child(div().text_size(px(18.)).child("Files"))
-                    .child(div().flex_1())
+                    .child(
+                        div()
+                            .flex_1()
+                            .text_color(color(Role::Muted))
+                            .child("Browse folders"),
+                    )
                     .child(action_button(
                         "new-tab",
                         "+ Tab",
@@ -580,12 +644,27 @@ impl FilesView {
 impl gpui::Render for FilesView {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         if self.modal.is_open() {
-            return self.dialog(cx).into_any_element();
+            return div()
+                .relative()
+                .size_full()
+                .flex()
+                .flex_col()
+                .bg(bd_gui::canvas_bg())
+                .child(self.chrome(window))
+                .child(
+                    div()
+                        .relative()
+                        .flex_1()
+                        .min_h(px(0.))
+                        .child(self.dialog(cx)),
+                )
+                .children(resize_grips(window))
+                .into_any_element();
         }
         let wide = window.viewport_size().width >= px(970.);
         let preview = self.preview_on
             && window.viewport_size().width >= px(if self.split { 1120. } else { 750. });
-        let root = keyboard_group(div())
+        let root = keyboard_group(div().relative())
             .track_focus(&self.focus)
             .on_key_down(cx.listener(Self::key))
             .size_full()
@@ -593,6 +672,7 @@ impl gpui::Render for FilesView {
             .flex_col()
             .bg(bd_gui::canvas_bg())
             .text_color(color(Role::Body))
+            .child(self.chrome(window))
             .child(self.top(cx))
             .child(divider_h())
             .child(
@@ -630,6 +710,6 @@ impl gpui::Render for FilesView {
                         "Baby Dragon"
                     })),
             );
-        root.into_any_element()
+        root.children(resize_grips(window)).into_any_element()
     }
 }

@@ -1,5 +1,10 @@
 # Development checkpoint · 0.5.0-dev
 
+Window chrome correction: use the shared draggable titlebar, double-click
+maximize, minimize/maximize/close controls and client resize grips. Headless
+and isolated Wayland render passed with frame controls visible; physical
+pointer dragging and resizing remain a manual workstation test.
+
 Initial GPUI folder browser: tabs, dual panes, history, fuzzy filtering, hidden
 toggle, name/size sort, UTF-8 and bounded image previews, reviewed file/folder
 creation, single-item rename, regular-file copy, same-volume move and home
