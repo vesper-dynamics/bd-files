@@ -1,0 +1,14 @@
+[Desktop Entry]
+Type=Application
+Version=1.0
+Name=Baby Dragon Files
+GenericName=File Manager
+Comment=Browse folders with split panes and reviewed file operations
+Exec=bd-files %f
+TryExec=bd-files
+Icon=org.babydragon.files
+Terminal=false
+Categories=System;FileManager;
+MimeType=inode/directory;
+StartupWMClass=org.babydragon.files
+Keywords=files;folders;directory;file manager;
