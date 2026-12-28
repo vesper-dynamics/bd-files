@@ -4,7 +4,7 @@
 
 **Fast, native folder-first file browsing for Baby Dragon.** Familiar
 file manager layout with independent tabs, optional split panes, a places rail,
-instant fuzzy filtering and a bounded image/text preview.
+instant fuzzy filtering and an optional bounded image/text preview (off by default).
 
 [Architecture](docs/architecture.md) · [Verification](HANDOFF.md) · [Roadmap](ROADMAP.md)
 
@@ -24,7 +24,7 @@ cargo build --locked
 - **Ctrl+L** location, Enter to go; **Ctrl+F** filter. Fuzzy query uses bd-search.
 - **Ctrl+T / Ctrl+W** new/close active tab. Split toggles a second independently
   navigable pane. Back/forward/up and refresh follow the active pane.
-- Click a row to select and preview; double-click or Enter opens a folder or
+- Click a row to select; turn on Preview to read the selected file; double-click or Enter opens a folder or
   explicitly asks the system to open a regular file. Arrow keys move selection.
 - **F2** rename. New folder, rename, copy a regular file to the other pane,
   move to the other pane and move to Trash require a separate review and Apply.

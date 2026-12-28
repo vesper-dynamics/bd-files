@@ -2,6 +2,8 @@
 
 ## 0.5.0-dev
 
+- Preview is opt-in and off by default; disabling it releases preview contents.
+
 - Shared native titlebar, drag region, window buttons and edge/corner resize grips.
 
 - Initial native folder browser with tabs, split panes, history, fuzzy filter,

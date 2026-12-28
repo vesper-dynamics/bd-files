@@ -107,7 +107,7 @@ impl FilesView {
             ],
             active: 0,
             split: false,
-            preview_on: true,
+            preview_on: false,
             next_id: 3,
             address,
             filter,
@@ -288,6 +288,7 @@ impl FilesView {
         self.preview_generation = self.preview_generation.wrapping_add(1);
         let generation = self.preview_generation;
         if !self.preview_on {
+            self.preview = PreviewView::Message("Preview disabled".into());
             return;
         }
         let Some(entry) = self.tab().selected().cloned() else {
