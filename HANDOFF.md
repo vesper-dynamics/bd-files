@@ -1,5 +1,9 @@
 # Development checkpoint · 0.5.0-dev
 
+## 2026-12-28 · Audit tightening
+
+Reviewed plans now expose read-only source/effect/destination views; callers cannot retarget an approved operation. Long Trash basenames reserve recovery metadata suffix space and collision digits while retaining the exact original path. Synthetic collision and 255-byte basename tests cover both recoverable copies.
+
 Explicit regular PNG/JPEG/WebP/GIF/PDF activation routes to bd-viewer on PATH
 or the sibling development build. No shell command, no automatic launch from
 preview. Unsupported file types and missing viewer retain system opening.

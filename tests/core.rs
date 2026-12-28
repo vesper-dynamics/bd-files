@@ -130,3 +130,27 @@ fn trash_moves_item_and_leaves_recoverable_metadata() -> Result<(), Box<dyn std:
     assert!(meta.contains("DeletionDate="));
     Ok(())
 }
+
+#[test]
+fn long_trash_names_get_distinct_recovery_files() -> Result<(), Box<dyn std::error::Error>> {
+    let tmp = tempfile::tempdir()?;
+    let p = tmp.path();
+    let data = p.join("data");
+    fs::create_dir(&data)?;
+    let name = format!("{}abc", "x".repeat(252));
+    let original = p.join(&name);
+    fs::write(&original, "first")?;
+    let first = TrashPlan::prepare(&entry(p, &name)?, &data)?.execute()?;
+    fs::write(&original, "second")?;
+    let second = TrashPlan::prepare(&entry(p, &name)?, &data)?.execute()?;
+    assert_ne!(first, second);
+    for (file, contents) in [(first, b"first".as_slice()), (second, b"second".as_slice())] {
+        assert_eq!(fs::read(&file)?, contents);
+        let mut info = file.file_name().ok_or("missing basename")?.to_os_string();
+        info.push(".trashinfo");
+        let metadata = fs::read_to_string(data.join("Trash/info").join(info))?;
+        assert!(metadata.contains(&name));
+    }
+    assert!(!original.exists());
+    Ok(())
+}

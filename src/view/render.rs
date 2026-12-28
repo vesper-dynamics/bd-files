@@ -585,13 +585,13 @@ impl FilesView {
             Some(Dialog::Review(review)) => {
                 let (effect, source, destination) = match review {
                     Review::File(p) => (
-                        format!("{:?}", p.effect),
-                        p.source.as_ref().map(|p| p.display().to_string()),
-                        p.destination.display().to_string(),
+                        format!("{:?}", p.effect()),
+                        p.source().map(|p| p.display().to_string()),
+                        p.destination().display().to_string(),
                     ),
                     Review::Trash(p) => (
                         "Move to Trash".into(),
-                        Some(p.source.display().to_string()),
+                        Some(p.source().display().to_string()),
                         "Private home Trash (same filesystem only)".into(),
                     ),
                 };

@@ -5,7 +5,7 @@ use std::{
     fs,
     io::{self, Write},
     os::unix::{
-        ffi::OsStrExt,
+        ffi::{OsStrExt, OsStringExt},
         fs::{DirBuilderExt, MetadataExt, OpenOptionsExt},
     },
     path::{Path, PathBuf},
@@ -43,12 +43,16 @@ fn encoded_path(path: &Path) -> String {
 }
 #[derive(Clone, Debug)]
 pub struct TrashPlan {
-    pub source: PathBuf,
+    source: PathBuf,
     stamp: Stamp,
     data: PathBuf,
     name: std::ffi::OsString,
 }
 impl TrashPlan {
+    /// Display the exact source bound to the review.
+    pub fn source(&self) -> &Path {
+        &self.source
+    }
     pub fn prepare(entry: &Entry, data: &Path) -> io::Result<Self> {
         if !data.is_absolute() {
             return Err(invalid("Trash data directory must be absolute"));
@@ -92,10 +96,19 @@ impl TrashPlan {
         }
         // Do not mutate source before a unique info file was created successfully.
         for n in 0..10_000 {
-            let mut name = self.name.clone();
-            if n != 0 {
-                name.push(format!(".{n}"))
-            }
+            // Leave space for the recovery file suffix, including collision
+            // digits. Preserve raw Unix bytes; original Path remains in the
+            // .trashinfo file even when the stored basename needs shortening.
+            let suffix = if n == 0 {
+                String::new()
+            } else {
+                format!(".{n}")
+            };
+            let capacity = 255 - ".trashinfo".len() - suffix.len();
+            let bytes = self.name.as_bytes();
+            let mut name =
+                std::ffi::OsString::from_vec(bytes[..bytes.len().min(capacity)].to_vec());
+            name.push(suffix);
             let destination = files.join(&name);
             match fs::symlink_metadata(&destination) {
                 Ok(_) => continue,

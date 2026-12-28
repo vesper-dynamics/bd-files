@@ -17,9 +17,9 @@ pub enum Effect {
 }
 #[derive(Clone, Debug)]
 pub struct Plan {
-    pub effect: Effect,
-    pub source: Option<PathBuf>,
-    pub destination: PathBuf,
+    effect: Effect,
+    source: Option<PathBuf>,
+    destination: PathBuf,
     source_stamp: Option<Stamp>,
     parent: PathBuf,
     parent_identity: (u64, u64),
@@ -48,6 +48,18 @@ pub fn valid_name(name: &OsStr) -> bool {
         && !b.contains(&0)
 }
 impl Plan {
+    /// The immutable effect that was prepared for review.
+    pub fn effect(&self) -> Effect {
+        self.effect
+    }
+    /// Display the exact source bound to the review.
+    pub fn source(&self) -> Option<&Path> {
+        self.source.as_deref()
+    }
+    /// Display the exact destination bound to the review.
+    pub fn destination(&self) -> &Path {
+        &self.destination
+    }
     pub fn create(parent: &Path, name: &OsStr) -> io::Result<Self> {
         Self::prepare(Effect::CreateFolder, None, parent, name)
     }
