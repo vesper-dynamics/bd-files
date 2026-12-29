@@ -19,7 +19,7 @@ fn available(ok: bool) -> ActionAvailability {
         ActionAvailability::Disabled
     }
 }
-fn muted(text: impl Into<SharedString>) -> Div {
+pub(super) fn muted(text: impl Into<SharedString>) -> Div {
     div()
         .text_color(color(Role::Muted))
         .text_size(px(12.))
@@ -201,6 +201,41 @@ impl FilesView {
                         secondary,
                         available(ready && selected.is_some()),
                         cx.listener(|v, _, _, cx| v.open_selected(cx)),
+                    ))
+                    .when(
+                        selected.is_some_and(|e| {
+                            e.kind == Kind::File && bd_files::open_viewer::supported(&e.path)
+                        }),
+                        |d| {
+                            d.child(action_button(
+                                "viewer",
+                                "Viewer",
+                                secondary,
+                                available(ready),
+                                cx.listener(|v, _, _, cx| v.open_viewer(cx)),
+                            ))
+                        },
+                    )
+                    .child(action_button(
+                        "open-with",
+                        "Open With…",
+                        secondary,
+                        available(ready && selected.is_some_and(|e| e.kind == Kind::File)),
+                        cx.listener(|v, _, w, cx| v.open_with(w, cx)),
+                    ))
+                    .child(action_button(
+                        "trash-list",
+                        "Trash",
+                        secondary,
+                        available(ready),
+                        cx.listener(|v, _, w, cx| v.browse_trash(w, cx)),
+                    ))
+                    .child(action_button(
+                        "drives",
+                        "Drives",
+                        secondary,
+                        available(ready),
+                        cx.listener(|v, _, w, cx| v.browse_drives(w, cx)),
                     ))
                     .child(action_button(
                         "rename",
@@ -589,6 +624,43 @@ impl FilesView {
                         p.source().map(|p| p.display().to_string()),
                         p.destination().display().to_string(),
                     ),
+                    Review::Restore(p) => (
+                        "Restore from Trash".into(),
+                        Some(p.source().display().to_string()),
+                        p.destination().display().to_string(),
+                    ),
+                    Review::Open(p) => (
+                        if p.set_default() {
+                            format!("Set default for {}", p.choices().mime)
+                        } else {
+                            "Open once".into()
+                        },
+                        Some(p.choices().entry.path.display().to_string()),
+                        p.app().path.display().to_string(),
+                    ),
+                    Review::Drive(p) => (
+                        if p.mount() {
+                            "Mount removable filesystem".into()
+                        } else {
+                            "Unmount removable filesystem".into()
+                        },
+                        Some(format!(
+                            "{} · {} · {}",
+                            p.drive().device.display(),
+                            p.drive().uuid,
+                            p.drive().label
+                        )),
+                        if p.mount() {
+                            "UDisks2-selected mount directory".into()
+                        } else {
+                            p.drive()
+                                .mounts
+                                .iter()
+                                .map(|m| m.display().to_string())
+                                .collect::<Vec<_>>()
+                                .join(", ")
+                        },
+                    ),
                     Review::Trash(p) => (
                         "Move to Trash".into(),
                         Some(p.source().display().to_string()),
@@ -626,6 +698,26 @@ impl FilesView {
                         ),
                 )
             }
+            Some(Dialog::Loading(title)) => (
+                *title,
+                col().child(if self.dialog_error.is_some() {
+                    "Unavailable"
+                } else {
+                    "Loading…"
+                }),
+            ),
+            Some(Dialog::TrashList(items)) => (
+                "Home Trash",
+                super::render_extensions::trash_list(items, cx),
+            ),
+            Some(Dialog::OpenWith(choices)) => (
+                "Open With",
+                super::render_extensions::open_with(choices, cx),
+            ),
+            Some(Dialog::Drives(items)) => (
+                "Removable drives",
+                super::render_extensions::drives(items, cx),
+            ),
             None => ("File operation", col()),
         };
         let body = body.when_some(self.dialog_error.as_ref(), |d, e| {

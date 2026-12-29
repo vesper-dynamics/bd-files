@@ -23,3 +23,15 @@ passed; corrected row column alignment after visually inspecting the capture.
 No actual user file has been opened, modified or moved in tests. Physical
 pointer/keyboard, large folder workloads, filesystem-specific edge cases,
 recursive copy, bulk rename, archive and cross-volume operations remain work.
+
+## Desktop service development
+
+`./scripts/check` verifies an actual private mock D-Bus UDisks2 service with
+mount/unmount request accounting and rejected stale UUID, an isolated GIO MIME
+database with explicit default change, changed desktop-file rejection and
+literal filename launch, and synthetic Trash collision/stale metadata/restore.
+The application headless entry point renders Open With and Trash review
+surfaces and cancels without changes. Physical removable-device mounting,
+polkit authorization and input-level GUI interaction remain unverified. Optional
+runtime services: GIO, GNU timeout, UDisks2. No host service activation,
+mount/unmount, association change or user file mutation was tested.

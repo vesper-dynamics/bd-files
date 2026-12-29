@@ -23,3 +23,20 @@ This is a local single-user utility, not a filesystem security sandbox. Linux
 path lookup and directory renames cannot be made a complete transaction by
 metadata checks alone; a hostile concurrent process can race path resolution.
 Do not run file operations on untrusted concurrently mutated trees.
+
+- `trash_restore.rs` parses bounded home Trash recovery records, decodes raw
+  Unix paths, rejects invalid paths and symlinked destination parents, binds
+  source/metadata/directory identities and uses directory-relative no-replace
+  rename. It deletes recovery metadata only after restoration; an incomplete
+  cleanup is reported rather than trying to reverse a successful restore.
+- `associations.rs` uses explicit GIO MIME lookup, snapshots file and selected
+  desktop-file identities and rechecks the MIME default before opening once or
+  changing the selected MIME's default. Desktop commands are delegated to GIO
+  without shell interpolation. Default opening and Viewer are separate actions.
+- `drives.rs` enumerates an existing UDisks2 owner on system D-Bus without
+  activation; accepts only removable/USB non-system filesystems, rechecks
+  unique bus identity/owner and block/drive/mount data on Apply, never forces
+  unmount or executes privileged shell commands.
+- `view/extensions.rs` and `view/render_extensions.rs` own the service
+  dialogs, asynchronous enumeration, stale dialog generations, and reviewed
+  commands.

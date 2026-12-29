@@ -1,5 +1,7 @@
 //! Native GPUI state, background I/O and explicit command routing.
+mod extensions;
 mod render;
+mod render_extensions;
 use bd_files::{
     catalog::{Entry, Kind},
     navigation::{Sort, Tab, Visit},
@@ -42,6 +44,9 @@ enum PreviewView {
 enum Review {
     File(Plan),
     Trash(TrashPlan),
+    Restore(bd_files::trash_restore::RestorePlan),
+    Open(bd_files::associations::OpenPlan),
+    Drive(bd_files::drives::DrivePlan),
 }
 enum Dialog {
     Name {
@@ -51,6 +56,10 @@ enum Dialog {
         parent: PathBuf,
     },
     Review(Review),
+    Loading(&'static str),
+    TrashList(Vec<bd_files::trash_restore::Item>),
+    OpenWith(bd_files::associations::Choices),
+    Drives(Vec<bd_files::drives::Drive>),
 }
 
 pub struct FilesView {
@@ -70,6 +79,7 @@ pub struct FilesView {
     preview_generation: u64,
     status: String,
     effect_busy: bool,
+    dialog_generation: u64,
     home: Option<PathBuf>,
 }
 impl FilesView {
@@ -120,6 +130,7 @@ impl FilesView {
             preview_generation: 0,
             status: String::new(),
             effect_busy: false,
+            dialog_generation: 0,
             home: std::env::var_os("HOME")
                 .map(PathBuf::from)
                 .filter(|p| p.is_absolute()),
@@ -218,17 +229,7 @@ impl FilesView {
         };
         match entry.kind {
             Kind::Folder | Kind::Link => self.visit(self.active, entry.path, Visit::Push, cx),
-            Kind::File => match bd_files::open_viewer::open(&entry.path) {
-                Ok(true) => {
-                    self.status = "Started Baby Dragon Viewer".into();
-                    cx.notify();
-                }
-                Ok(false) => cx.open_with_system(&entry.path),
-                Err(error) => {
-                    self.status = format!("Cannot open Viewer: {error}");
-                    cx.notify();
-                }
-            },
+            Kind::File => self.open_default(entry, cx),
             Kind::Other => {
                 self.status = "Special files cannot be opened".into();
                 cx.notify();
@@ -457,6 +458,7 @@ impl FilesView {
         cx.notify();
     }
     fn cancel(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        self.dialog_generation = self.dialog_generation.wrapping_add(1);
         self.dialog = None;
         self.dialog_error = None;
         self.modal.close(window, cx);
@@ -475,8 +477,20 @@ impl FilesView {
         cx.notify();
         let task = cx.background_executor().spawn(async move {
             match review {
-                Review::File(p) => p.execute(),
-                Review::Trash(p) => p.execute(),
+                Review::File(p) => p
+                    .execute()
+                    .map(|p| format!("Completed: {}", p.display()))
+                    .map_err(|e| e.to_string()),
+                Review::Trash(p) => p
+                    .execute()
+                    .map(|p| format!("Completed: {}", p.display()))
+                    .map_err(|e| e.to_string()),
+                Review::Restore(p) => p
+                    .execute()
+                    .map(|p| format!("Restored: {}", p.display()))
+                    .map_err(|e| e.to_string()),
+                Review::Open(p) => p.execute().map_err(|e| e.to_string()),
+                Review::Drive(p) => p.execute().map_err(|e| e.to_string()),
             }
         });
         cx.spawn(async move |weak, cx| {
@@ -484,7 +498,7 @@ impl FilesView {
             let _ = weak.update(cx, |v, cx| {
                 v.effect_busy = false;
                 v.status = match result {
-                    Ok(path) => format!("Completed: {}", path.display()),
+                    Ok(message) => message,
                     Err(e) => format!("Operation failed: {e}"),
                 };
                 v.visit(0, v.panes[0].tab().path.clone(), Visit::Refresh, cx);

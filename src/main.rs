@@ -6,6 +6,7 @@ use std::path::PathBuf;
 fn main() {
     let mut args = std::env::args_os().skip(1);
     let mut headless = false;
+    let mut services = false;
     let mut start = None;
     for arg in args.by_ref() {
         if arg == "--help" || arg == "-h" {
@@ -13,6 +14,11 @@ fn main() {
                 "bd-files [FOLDER]\nNative Baby Dragon folder browser. File mutations require explicit review and apply."
             );
             return;
+        }
+        if arg == "--headless-services-check" {
+            services = true;
+            headless = true;
+            continue;
         }
         if arg == "--headless-check" {
             headless = true;
@@ -56,13 +62,20 @@ fn main() {
                     cx.update(|cx| cx.activate(true));
                     if headless {
                         // Wait for the background catalog, then paint a real frame.
-                        for _ in 0..80 {
+                        let mut phase = 0;
+                        for _ in 0..200 {
                             cx.background_executor()
                                 .timer(std::time::Duration::from_millis(25))
                                 .await;
                             let ready = cx.update(|app| {
                                 window
-                                    .update(app, |view, _w, _cx| view.smoke_ready())
+                                    .update(app, |view, w, cx| {
+                                        if services {
+                                            view.smoke_services(&mut phase, w, cx)
+                                        } else {
+                                            view.smoke_ready()
+                                        }
+                                    })
                                     .unwrap_or(false)
                             });
                             if ready {
@@ -86,6 +99,13 @@ fn main() {
         std::process::exit(1)
     }
     if headless {
-        println!("PASS headless file browser window loaded fixture")
+        println!(
+            "{}",
+            if services {
+                "PASS headless Open With and Trash review surfaces; cancelled both"
+            } else {
+                "PASS headless file browser window loaded fixture"
+            }
+        )
     }
 }

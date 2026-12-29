@@ -16,6 +16,7 @@ rustix = { version = "=1.1.7", features = ["fs", "process"] }
 tempfile = "3"
 image = { version = "=0.25.10", default-features = false, features = ["png","jpeg","webp"] }
 jiff = "=0.2.46"
+zbus = { version = "=5.19.0", features = ["blocking-api"] }
 
 [lints.rust]
 unsafe_code = "forbid"

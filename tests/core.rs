@@ -154,3 +154,37 @@ fn long_trash_names_get_distinct_recovery_files() -> Result<(), Box<dyn std::err
     assert!(!original.exists());
     Ok(())
 }
+
+#[test]
+fn restore_validates_metadata_and_never_overwrites() -> Result<(), Box<dyn std::error::Error>> {
+    use bd_files::trash_restore::{RestorePlan, list};
+    let tmp = tempfile::tempdir()?;
+    let p = tmp.path();
+    let data = p.join("data");
+    fs::create_dir(&data)?;
+    let file = p.join("a % name");
+    fs::write(&file, b"preserve")?;
+    let stored = TrashPlan::prepare(&entry(p, "a % name")?, &data)?.execute()?;
+    let items = list(&data)?;
+    assert_eq!(items.len(), 1);
+    assert_eq!(items[0].original, file);
+    let plan = RestorePlan::prepare(&items[0])?;
+    fs::write(&file, b"collision")?;
+    assert!(plan.execute().is_err());
+    assert_eq!(fs::read(&stored)?, b"preserve");
+    assert_eq!(fs::read(&file)?, b"collision");
+    fs::remove_file(&file)?;
+    let plan = RestorePlan::prepare(&items[0])?;
+    let meta = data.join("Trash/info/a % name.trashinfo");
+    let text = fs::read_to_string(&meta)?;
+    fs::write(&meta, format!("{text}Path=/invalid\n"))?;
+    assert!(plan.execute().is_err());
+    assert!(list(&data)?.is_empty());
+    fs::write(meta, text)?;
+    let restored = RestorePlan::prepare(&list(&data)?[0])?.execute()?;
+    assert_eq!(restored, file);
+    assert_eq!(fs::read(&restored)?, b"preserve");
+    assert!(!stored.exists());
+    assert!(list(&data)?.is_empty());
+    Ok(())
+}
