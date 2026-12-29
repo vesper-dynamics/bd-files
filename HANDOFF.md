@@ -45,3 +45,10 @@ repeated location, developer shortcut list and empty developer status footer
 are gone. The active split pane retains a restrained focus edge.
 Strict tests and private headless guarded Open With/Trash review and native
 Wayland render passed. No real files or live system services were changed.
+
+Unified Files header: normal-width navigation, location, filter, New folder,
+More and window controls fit the same 42px row with a dedicated draggable
+spacer. A compact-width fallback retains navigation in a scrolled row.
+Single-tab browsing hides redundant folder-tab/path chrome; selected
+file operations appear in More rather than introducing another toolbar.
+Strict headless and native synthetic folder renders passed.

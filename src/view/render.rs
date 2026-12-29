@@ -27,72 +27,71 @@ pub(super) fn muted(text: impl Into<SharedString>) -> Div {
 }
 
 impl FilesView {
-    fn chrome(&self, window: &Window) -> Div {
+    fn chrome(&self, window: &Window, cx: &mut Context<Self>, navigation: bool) -> Div {
         let client = matches!(
             window.window_decorations(),
             gpui::Decorations::Client { .. }
         );
-        let controls = window.window_controls();
-        let maximized = window.is_maximized();
         let brand = row()
             .h_full()
-            .px_2()
-            .gap_2()
+            .px_1()
+            .gap_1()
+            .flex_none()
             .child(icon_view(Icon::Files, 18., Role::Accent))
-            .child(
-                div()
-                    .text_color(color(Role::Body))
-                    .child("Baby Dragon Files"),
-            )
+            .when(!navigation, |d| d.child("Files"))
             .when(client, |d| {
-                d.on_mouse_down(gpui::MouseButton::Left, |event, window, _| {
-                    if event.click_count == 2 {
-                        window.zoom_window();
+                d.on_mouse_down(gpui::MouseButton::Left, |e, w, _| {
+                    if e.click_count == 2 {
+                        w.zoom_window()
                     } else {
-                        window.start_window_move();
+                        w.start_window_move()
                     }
                 })
-                .on_mouse_down(gpui::MouseButton::Right, |event, window, _| {
-                    window.show_window_menu(event.position)
+                .on_mouse_down(gpui::MouseButton::Right, |e, w, _| {
+                    w.show_window_menu(e.position)
                 })
             });
         titlebar_shell()
+            .when(
+                client && !window.is_maximized() && !window.is_fullscreen(),
+                |d| d.rounded_t_xl(),
+            )
             .child(brand)
-            .child(drag_spacer(client))
+            .when(navigation, |d| {
+                d.child(self.navigation(cx))
+                    .child(drag_spacer(client).flex_none().w(px(48.)))
+            })
+            .when(!navigation, |d| d.child(drag_spacer(client)))
+            .when(!self.modal.is_open(), |d| d.child(self.more_button(cx)))
             .when(client, |d| {
-                d.when(controls.minimize, |d| {
-                    d.child(
-                        icon_button("win-min", Icon::Minimize, "Minimize", false)
-                            .on_click(|_, w, _| w.minimize_window()),
-                    )
-                })
-                .when(controls.maximize, |d| {
-                    d.child(
-                        icon_button(
-                            "win-max",
-                            if maximized {
-                                Icon::Restore
-                            } else {
-                                Icon::Maximize
-                            },
-                            if maximized { "Restore" } else { "Maximize" },
-                            false,
-                        )
-                        .on_click(|_, w, _| w.zoom_window()),
-                    )
-                })
-                .child(
-                    icon_button("win-close", Icon::Close, "Close window", false)
-                        .on_click(|_, w, _| w.remove_window()),
-                )
+                d.child(bd_gui::header_window_buttons(window, |_, w, _| {
+                    w.remove_window()
+                }))
             })
     }
-    fn top(&self, cx: &mut Context<Self>) -> Div {
+    fn more_button(&self, cx: &mut Context<Self>) -> impl IntoElement {
+        action_button(
+            "more",
+            "More",
+            if self.more_open {
+                ButtonVariant::Primary
+            } else {
+                ButtonVariant::Ghost
+            },
+            ActionAvailability::Ready,
+            cx.listener(|v, _, _, cx| {
+                v.more_open = !v.more_open;
+                cx.notify()
+            }),
+        )
+    }
+    fn navigation(&self, cx: &mut Context<Self>) -> Div {
         let busy = self.tab().busy;
         let ready = !busy && !self.effect_busy;
-        let selected = self.tab().selected();
         let ghost = ButtonVariant::Ghost;
         let mut nav = row()
+            .flex_1()
+            .min_w(px(0.))
             .gap_1()
             .child(
                 action_button(
@@ -154,53 +153,8 @@ impl FilesView {
                 ghost,
                 available(ready && self.tab().directory.is_some()),
                 cx.listener(|v, _, w, cx| v.name_dialog(Effect::CreateFolder, w, cx)),
-            ))
-            .child(action_button(
-                "more",
-                "More",
-                if self.more_open {
-                    ButtonVariant::Primary
-                } else {
-                    ghost
-                },
-                ActionAvailability::Ready,
-                cx.listener(|v, _, _, cx| {
-                    v.more_open = !v.more_open;
-                    cx.notify()
-                }),
             ));
-        col()
-            .px_3()
-            .py_2()
-            .gap_1()
-            .child(nav)
-            .when(selected.is_some(), |d| {
-                d.child(
-                    row()
-                        .gap_1()
-                        .child(action_button(
-                            "open",
-                            "Open",
-                            ghost,
-                            available(ready),
-                            cx.listener(|v, _, _, cx| v.open_selected(cx)),
-                        ))
-                        .child(action_button(
-                            "rename",
-                            "Rename",
-                            ghost,
-                            available(ready),
-                            cx.listener(|v, _, w, cx| v.name_dialog(Effect::Rename, w, cx)),
-                        ))
-                        .child(action_button(
-                            "trash",
-                            "Move to Trash",
-                            ghost,
-                            available(ready),
-                            cx.listener(|v, _, w, cx| v.trash(w, cx)),
-                        )),
-                )
-            })
+        nav
     }
     fn more(&self, window: &Window, cx: &mut Context<Self>) -> impl IntoElement {
         let ready = !self.tab().busy && !self.effect_busy;
@@ -214,8 +168,8 @@ impl FilesView {
         bd_gui::card()
             .id("files-more")
             .absolute()
-            .top(px(83.))
-            .right(px(12.))
+            .top(px(bd_gui::HEADER_HEIGHT + 1.))
+            .right(bd_gui::header_menu_right(window))
             .w(px(235.))
             .max_h((window.viewport_size().height - px(95.)).max(px(100.)))
             .overflow_y_scroll()
@@ -225,6 +179,39 @@ impl FilesView {
             .flex()
             .flex_col()
             .gap_1()
+            .when(selected.is_some(), |d| {
+                d.child(action_button(
+                    "open",
+                    "Open",
+                    ghost,
+                    available(ready),
+                    cx.listener(move |v, _, _, cx| {
+                        dismiss(v, cx);
+                        v.open_selected(cx)
+                    }),
+                ))
+                .child(action_button(
+                    "rename",
+                    "Rename",
+                    ghost,
+                    available(ready),
+                    cx.listener(move |v, _, w, cx| {
+                        dismiss(v, cx);
+                        v.name_dialog(Effect::Rename, w, cx)
+                    }),
+                ))
+                .child(action_button(
+                    "trash",
+                    "Move to Trash",
+                    ghost,
+                    available(ready),
+                    cx.listener(move |v, _, w, cx| {
+                        dismiss(v, cx);
+                        v.trash(w, cx)
+                    }),
+                ))
+                .child(divider_h())
+            })
             .child(action_button(
                 "close-tab",
                 "Close tab",
@@ -543,7 +530,7 @@ impl FilesView {
             })
             .rounded_xl()
             .p_2()
-            .child(tabs)
+            .when(self.split || pane.tabs.len() > 1, |d| d.child(tabs))
             .when(self.split, |d| {
                 d.child(
                     div()
@@ -826,7 +813,7 @@ impl gpui::Render for FilesView {
                 .flex()
                 .flex_col()
                 .bg(bd_gui::canvas_bg())
-                .child(self.chrome(window))
+                .child(self.chrome(window, cx, false))
                 .child(
                     div()
                         .relative()
@@ -838,25 +825,41 @@ impl gpui::Render for FilesView {
                 .into_any_element();
         }
         let wide = window.viewport_size().width >= px(970.);
+        let merged = window.viewport_size().width >= px(1040.);
         let preview = self.preview_on
             && window.viewport_size().width >= px(if self.split { 1120. } else { 750. });
         let root = keyboard_group(div().relative())
             .track_focus(&self.focus)
             .on_key_down(cx.listener(Self::key))
             .size_full()
+            .when(
+                matches!(
+                    window.window_decorations(),
+                    gpui::Decorations::Client { .. }
+                ) && !window.is_maximized()
+                    && !window.is_fullscreen(),
+                |d| d.rounded_xl().overflow_hidden(),
+            )
             .flex()
             .flex_col()
             .bg(bd_gui::canvas_bg())
             .text_color(color(Role::Body))
-            .child(self.chrome(window))
-            .child(self.top(cx))
+            .child(self.chrome(window, cx, merged))
+            .when(!merged, |d| {
+                d.child(
+                    div()
+                        .id("compact-navigation")
+                        .overflow_x_scroll()
+                        .child(self.navigation(cx).min_w(px(850.)).px_2().py_1()),
+                )
+            })
             .when(self.more_open, |d| {
                 d.child(gpui::deferred(
                     div()
                         .absolute()
                         .left_0()
                         .right_0()
-                        .top(px(83.))
+                        .top(px(bd_gui::HEADER_HEIGHT + 1.))
                         .bottom_0()
                         .occlude()
                         .on_mouse_down(
@@ -870,7 +873,6 @@ impl gpui::Render for FilesView {
                 ))
                 .child(gpui::deferred(self.more(window, cx)).with_priority(1))
             })
-            .child(divider_h())
             .child(
                 div()
                     .flex_1()
