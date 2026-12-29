@@ -52,3 +52,6 @@ spacer. A compact-width fallback retains navigation in a scrolled row.
 Single-tab browsing hides redundant folder-tab/path chrome; selected
 file operations appear in More rather than introducing another toolbar.
 Strict headless and native synthetic folder renders passed.
+
+The secondary-action menu now uses the shared three-line Menu icon,
+with a More actions tooltip and accessible label. Native render checks passed.

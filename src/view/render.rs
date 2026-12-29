@@ -70,20 +70,12 @@ impl FilesView {
             })
     }
     fn more_button(&self, cx: &mut Context<Self>) -> impl IntoElement {
-        action_button(
-            "more",
-            "More",
-            if self.more_open {
-                ButtonVariant::Primary
-            } else {
-                ButtonVariant::Ghost
-            },
-            ActionAvailability::Ready,
-            cx.listener(|v, _, _, cx| {
+        icon_button("more", Icon::Menu, "More actions", self.more_open).on_click(cx.listener(
+            |v, _, _, cx| {
                 v.more_open = !v.more_open;
                 cx.notify()
-            }),
-        )
+            },
+        ))
     }
     fn navigation(&self, cx: &mut Context<Self>) -> Div {
         let busy = self.tab().busy;
