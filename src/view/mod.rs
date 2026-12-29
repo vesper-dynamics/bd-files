@@ -67,6 +67,7 @@ pub struct FilesView {
     active: usize,
     split: bool,
     preview_on: bool,
+    more_open: bool,
     next_id: u64,
     address: Entity<TextField>,
     filter: Entity<TextField>,
@@ -90,7 +91,7 @@ impl FilesView {
                 .expect("valid location")
         });
         let filter = cx.new(|cx| {
-            TextField::new("Filter", "Fuzzy filter…", "", 2048, cx).expect("valid filter")
+            TextField::new("Filter", "Filter files…", "", 2048, cx).expect("valid filter")
         });
         let name = cx.new(|cx| {
             TextField::new("Name", "File or folder name…", "", 1024, cx).expect("valid name")
@@ -118,6 +119,7 @@ impl FilesView {
             active: 0,
             split: false,
             preview_on: false,
+            more_open: false,
             next_id: 3,
             address,
             filter,
@@ -519,7 +521,10 @@ impl FilesView {
         }
         let k = &event.keystroke;
         let m = &k.modifiers;
-        if m.control && !m.alt && !m.platform && !m.shift {
+        if k.key == "escape" && self.more_open {
+            self.more_open = false;
+            window.focus(&self.focus, cx);
+        } else if m.control && !m.alt && !m.platform && !m.shift {
             match k.key.as_str() {
                 "l" => window.focus(&self.address.read(cx).focus_handle(cx), cx),
                 "f" => window.focus(&self.filter.read(cx).focus_handle(cx), cx),

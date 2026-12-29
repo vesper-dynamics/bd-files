@@ -91,196 +91,268 @@ impl FilesView {
         let busy = self.tab().busy;
         let ready = !busy && !self.effect_busy;
         let selected = self.tab().selected();
-        let split = self.split;
-        let other_ready = split && !self.panes[1 - self.active].tab().busy;
-        let primary = ButtonVariant::Primary;
-        let secondary = ButtonVariant::Secondary;
+        let ghost = ButtonVariant::Ghost;
+        let mut nav = row()
+            .gap_1()
+            .child(
+                action_button(
+                    "back",
+                    "←",
+                    ghost,
+                    available(!busy && self.tab().cursor > 0),
+                    cx.listener(|v, _, _, cx| v.history(Visit::Back, cx)),
+                )
+                .aria_label("Back"),
+            )
+            .child(
+                action_button(
+                    "forward",
+                    "→",
+                    ghost,
+                    available(!busy && self.tab().cursor + 1 < self.tab().history.len()),
+                    cx.listener(|v, _, _, cx| v.history(Visit::Forward, cx)),
+                )
+                .aria_label("Forward"),
+            )
+            .child(
+                action_button(
+                    "up",
+                    "↑",
+                    ghost,
+                    available(!busy && self.tab().path.parent().is_some()),
+                    cx.listener(|v, _, _, cx| v.up(cx)),
+                )
+                .aria_label("Up one folder"),
+            )
+            .child(
+                action_button(
+                    "refresh",
+                    "↻",
+                    ghost,
+                    available(!busy),
+                    cx.listener(|v, _, _, cx| v.history(Visit::Refresh, cx)),
+                )
+                .aria_label("Refresh"),
+            );
+        nav = nav
+            .child(div().flex_1().min_w(px(90.)).child(self.address.clone()))
+            .child(action_button(
+                "go",
+                "Go",
+                ghost,
+                available(!busy),
+                cx.listener(|v, _, _, cx| v.go(cx)),
+            ))
+            .child(div().w(px(180.)).child(self.filter.clone()))
+            .child(
+                icon_button("new-tab", Icon::Plus, "New tab · Ctrl+T", false)
+                    .on_click(cx.listener(|v, _, _, cx| v.new_tab(cx))),
+            )
+            .child(action_button(
+                "new-folder",
+                "New folder",
+                ghost,
+                available(ready && self.tab().directory.is_some()),
+                cx.listener(|v, _, w, cx| v.name_dialog(Effect::CreateFolder, w, cx)),
+            ))
+            .child(action_button(
+                "more",
+                "More",
+                if self.more_open {
+                    ButtonVariant::Primary
+                } else {
+                    ghost
+                },
+                ActionAvailability::Ready,
+                cx.listener(|v, _, _, cx| {
+                    v.more_open = !v.more_open;
+                    cx.notify()
+                }),
+            ));
         col()
-            .p_3()
-            .gap_2()
-            .bg(color(Role::Panel))
-            .child(
-                row()
-                    .gap_2()
-                    .child(
-                        div()
-                            .flex_1()
-                            .text_color(color(Role::Muted))
-                            .child("Browse folders"),
-                    )
-                    .child(action_button(
-                        "new-tab",
-                        "+ Tab",
-                        secondary,
-                        available(true),
-                        cx.listener(|v, _, _, cx| v.new_tab(cx)),
-                    ))
-                    .child(action_button(
-                        "close-tab",
-                        "Close tab",
-                        secondary,
-                        available(self.panes[self.active].tabs.len() > 1),
-                        cx.listener(|v, _, _, cx| v.close_tab(cx)),
-                    ))
-                    .child(
-                        button_variant(
-                            "split",
-                            if split { "Single pane" } else { "Split" },
-                            if split { primary } else { secondary },
-                        )
-                        .on_click(cx.listener(|v, _, _, cx| v.toggle_split(cx))),
-                    )
-                    .child(
-                        button_variant(
-                            "preview",
-                            if self.preview_on {
-                                "Hide preview"
-                            } else {
-                                "Preview"
-                            },
-                            secondary,
-                        )
-                        .on_click(cx.listener(|v, _, _, cx| v.toggle_preview(cx))),
-                    ),
-            )
-            .child(
-                row()
-                    .gap_1()
-                    .child(action_button(
-                        "back",
-                        "←",
-                        secondary,
-                        available(!busy && self.tab().cursor > 0),
-                        cx.listener(|v, _, _, cx| v.history(Visit::Back, cx)),
-                    ))
-                    .child(action_button(
-                        "forward",
-                        "→",
-                        secondary,
-                        available(!busy && self.tab().cursor + 1 < self.tab().history.len()),
-                        cx.listener(|v, _, _, cx| v.history(Visit::Forward, cx)),
-                    ))
-                    .child(action_button(
-                        "up",
-                        "↑",
-                        secondary,
-                        available(!busy && self.tab().path.parent().is_some()),
-                        cx.listener(|v, _, _, cx| v.up(cx)),
-                    ))
-                    .child(action_button(
-                        "refresh",
-                        "↻",
-                        secondary,
-                        available(!busy),
-                        cx.listener(|v, _, _, cx| v.history(Visit::Refresh, cx)),
-                    ))
-                    .child(div().flex_1().min_w(px(100.)).child(self.address.clone()))
-                    .child(action_button(
-                        "go",
-                        "Go",
-                        primary,
-                        available(!busy),
-                        cx.listener(|v, _, _, cx| v.go(cx)),
-                    ))
-                    .child(div().w(px(210.)).child(self.filter.clone())),
-            )
-            .child(
-                row()
-                    .gap_1()
-                    .flex_wrap()
-                    .child(action_button(
-                        "new-folder",
-                        "New folder",
-                        secondary,
-                        available(ready && self.tab().directory.is_some()),
-                        cx.listener(|v, _, w, cx| v.name_dialog(Effect::CreateFolder, w, cx)),
-                    ))
-                    .child(action_button(
-                        "open",
-                        "Open",
-                        secondary,
-                        available(ready && selected.is_some()),
-                        cx.listener(|v, _, _, cx| v.open_selected(cx)),
-                    ))
-                    .when(
-                        selected.is_some_and(|e| {
-                            e.kind == Kind::File && bd_files::open_viewer::supported(&e.path)
+            .px_3()
+            .py_2()
+            .gap_1()
+            .child(nav)
+            .when(selected.is_some(), |d| {
+                d.child(
+                    row()
+                        .gap_1()
+                        .child(action_button(
+                            "open",
+                            "Open",
+                            ghost,
+                            available(ready),
+                            cx.listener(|v, _, _, cx| v.open_selected(cx)),
+                        ))
+                        .child(action_button(
+                            "rename",
+                            "Rename",
+                            ghost,
+                            available(ready),
+                            cx.listener(|v, _, w, cx| v.name_dialog(Effect::Rename, w, cx)),
+                        ))
+                        .child(action_button(
+                            "trash",
+                            "Move to Trash",
+                            ghost,
+                            available(ready),
+                            cx.listener(|v, _, w, cx| v.trash(w, cx)),
+                        )),
+                )
+            })
+    }
+    fn more(&self, window: &Window, cx: &mut Context<Self>) -> impl IntoElement {
+        let ready = !self.tab().busy && !self.effect_busy;
+        let selected = self.tab().selected();
+        let ghost = ButtonVariant::Ghost;
+        let other_ready = self.split && !self.panes[1 - self.active].tab().busy;
+        let dismiss = |v: &mut Self, cx: &mut Context<Self>| {
+            v.more_open = false;
+            cx.notify()
+        };
+        bd_gui::card()
+            .id("files-more")
+            .absolute()
+            .top(px(83.))
+            .right(px(12.))
+            .w(px(235.))
+            .max_h((window.viewport_size().height - px(95.)).max(px(100.)))
+            .overflow_y_scroll()
+            .occlude()
+            .shadow_lg()
+            .p_2()
+            .flex()
+            .flex_col()
+            .gap_1()
+            .child(action_button(
+                "close-tab",
+                "Close tab",
+                ghost,
+                available(self.panes[self.active].tabs.len() > 1),
+                cx.listener(move |v, _, _, cx| {
+                    dismiss(v, cx);
+                    v.close_tab(cx)
+                }),
+            ))
+            .child(action_button(
+                "split",
+                if self.split {
+                    "Single pane"
+                } else {
+                    "Split view"
+                },
+                ghost,
+                ActionAvailability::Ready,
+                cx.listener(move |v, _, _, cx| {
+                    dismiss(v, cx);
+                    v.toggle_split(cx)
+                }),
+            ))
+            .child(action_button(
+                "preview",
+                if self.preview_on {
+                    "Hide preview"
+                } else {
+                    "Show preview"
+                },
+                ghost,
+                ActionAvailability::Ready,
+                cx.listener(move |v, _, _, cx| {
+                    dismiss(v, cx);
+                    v.toggle_preview(cx)
+                }),
+            ))
+            .child(action_button(
+                "hidden",
+                if self.tab().hidden {
+                    "Hide hidden files"
+                } else {
+                    "Show hidden files"
+                },
+                ghost,
+                ActionAvailability::Ready,
+                cx.listener(move |v, _, _, cx| {
+                    dismiss(v, cx);
+                    v.toggle_hidden(cx)
+                }),
+            ))
+            .child(action_button(
+                "trash-list",
+                "Trash",
+                ghost,
+                available(ready),
+                cx.listener(move |v, _, w, cx| {
+                    dismiss(v, cx);
+                    v.browse_trash(w, cx)
+                }),
+            ))
+            .child(action_button(
+                "drives",
+                "Drives",
+                ghost,
+                available(ready),
+                cx.listener(move |v, _, w, cx| {
+                    dismiss(v, cx);
+                    v.browse_drives(w, cx)
+                }),
+            ))
+            .when(selected.is_some_and(|e| e.kind == Kind::File), |d| {
+                d.child(action_button(
+                    "open-with",
+                    "Open with…",
+                    ghost,
+                    available(ready),
+                    cx.listener(move |v, _, w, cx| {
+                        dismiss(v, cx);
+                        v.open_with(w, cx)
+                    }),
+                ))
+            })
+            .when(
+                selected.is_some_and(|e| {
+                    e.kind == Kind::File && bd_files::open_viewer::supported(&e.path)
+                }),
+                |d| {
+                    d.child(action_button(
+                        "viewer",
+                        "Open in Viewer",
+                        ghost,
+                        available(ready),
+                        cx.listener(move |v, _, _, cx| {
+                            dismiss(v, cx);
+                            v.open_viewer(cx)
                         }),
-                        |d| {
-                            d.child(action_button(
-                                "viewer",
-                                "Viewer",
-                                secondary,
-                                available(ready),
-                                cx.listener(|v, _, _, cx| v.open_viewer(cx)),
-                            ))
-                        },
-                    )
-                    .child(action_button(
-                        "open-with",
-                        "Open With…",
-                        secondary,
-                        available(ready && selected.is_some_and(|e| e.kind == Kind::File)),
-                        cx.listener(|v, _, w, cx| v.open_with(w, cx)),
                     ))
-                    .child(action_button(
-                        "trash-list",
-                        "Trash",
-                        secondary,
-                        available(ready),
-                        cx.listener(|v, _, w, cx| v.browse_trash(w, cx)),
-                    ))
-                    .child(action_button(
-                        "drives",
-                        "Drives",
-                        secondary,
-                        available(ready),
-                        cx.listener(|v, _, w, cx| v.browse_drives(w, cx)),
-                    ))
-                    .child(action_button(
-                        "rename",
-                        "Rename",
-                        secondary,
-                        available(ready && selected.is_some()),
-                        cx.listener(|v, _, w, cx| v.name_dialog(Effect::Rename, w, cx)),
-                    ))
-                    .child(action_button(
+                },
+            )
+            .when(
+                other_ready && selected.is_some_and(|e| e.kind == Kind::File),
+                |d| {
+                    d.child(action_button(
                         "copy",
                         "Copy to other pane",
-                        secondary,
-                        available(
-                            ready && other_ready && selected.is_some_and(|e| e.kind == Kind::File),
-                        ),
-                        cx.listener(|v, _, w, cx| v.transfer(Effect::Copy, w, cx)),
+                        ghost,
+                        available(ready),
+                        cx.listener(move |v, _, w, cx| {
+                            dismiss(v, cx);
+                            v.transfer(Effect::Copy, w, cx)
+                        }),
                     ))
-                    .child(action_button(
-                        "move",
-                        "Move to other pane",
-                        secondary,
-                        available(ready && other_ready && selected.is_some()),
-                        cx.listener(|v, _, w, cx| v.transfer(Effect::Move, w, cx)),
-                    ))
-                    .child(action_button(
-                        "trash",
-                        "Move to Trash",
-                        secondary,
-                        available(ready && selected.is_some()),
-                        cx.listener(|v, _, w, cx| v.trash(w, cx)),
-                    ))
-                    .child(div().flex_1())
-                    .child(
-                        button_variant(
-                            "hidden",
-                            if self.tab().hidden {
-                                "Hide hidden"
-                            } else {
-                                "Show hidden"
-                            },
-                            secondary,
-                        )
-                        .on_click(cx.listener(|v, _, _, cx| v.toggle_hidden(cx))),
-                    ),
+                },
             )
+            .when(other_ready && selected.is_some(), |d| {
+                d.child(action_button(
+                    "move",
+                    "Move to other pane",
+                    ghost,
+                    available(ready),
+                    cx.listener(move |v, _, w, cx| {
+                        dismiss(v, cx);
+                        v.transfer(Effect::Move, w, cx)
+                    }),
+                ))
+            })
     }
     fn places(&self, cx: &mut Context<Self>) -> Div {
         let mut places = col()
@@ -325,11 +397,21 @@ impl FilesView {
             );
         }
         places
+            .child(action_button(
+                "places-trash",
+                "Trash",
+                ButtonVariant::Ghost,
+                available(!self.effect_busy),
+                cx.listener(|v, _, w, cx| v.browse_trash(w, cx)),
+            ))
+            .child(action_button(
+                "places-drives",
+                "Drives",
+                ButtonVariant::Ghost,
+                available(!self.effect_busy),
+                cx.listener(|v, _, w, cx| v.browse_drives(w, cx)),
+            ))
             .child(div().flex_1())
-            .child(muted("Ctrl+L  Location"))
-            .child(muted("Ctrl+F  Filter"))
-            .child(muted("Ctrl+T  New tab"))
-            .child(muted("F2  Rename"))
     }
     fn pane(&self, index: usize, cx: &mut Context<Self>) -> Div {
         let pane = &self.panes[index];
@@ -454,30 +536,32 @@ impl FilesView {
             .min_h(px(0.))
             .gap_1()
             .border_1()
-            .border_color(color(if is_active {
-                Role::Accent
+            .border_color(if self.split && is_active {
+                color(Role::Accent).opacity(0.70)
             } else {
-                Role::Border
-            }))
-            .rounded_md()
+                color(Role::Border).opacity(0.30)
+            })
+            .rounded_xl()
             .p_2()
             .child(tabs)
-            .child(
-                div()
-                    .id(if index == 0 {
-                        "left-path"
-                    } else {
-                        "right-path"
-                    })
-                    .cursor_pointer()
-                    .px_2()
-                    .py_1()
-                    .overflow_hidden()
-                    .whitespace_nowrap()
-                    .text_color(color(if is_active { Role::Accent } else { Role::Muted }))
-                    .child(tab.path.to_string_lossy().into_owned())
-                    .on_click(cx.listener(move |v, _, _, cx| v.set_active(index, cx))),
-            )
+            .when(self.split, |d| {
+                d.child(
+                    div()
+                        .id(if index == 0 {
+                            "left-path"
+                        } else {
+                            "right-path"
+                        })
+                        .cursor_pointer()
+                        .px_2()
+                        .py_1()
+                        .overflow_hidden()
+                        .whitespace_nowrap()
+                        .text_color(color(if is_active { Role::Accent } else { Role::Muted }))
+                        .child(tab.path.to_string_lossy().into_owned())
+                        .on_click(cx.listener(move |v, _, _, cx| v.set_active(index, cx))),
+                )
+            })
             .child(
                 row()
                     .px_2()
@@ -766,6 +850,26 @@ impl gpui::Render for FilesView {
             .text_color(color(Role::Body))
             .child(self.chrome(window))
             .child(self.top(cx))
+            .when(self.more_open, |d| {
+                d.child(gpui::deferred(
+                    div()
+                        .absolute()
+                        .left_0()
+                        .right_0()
+                        .top(px(83.))
+                        .bottom_0()
+                        .occlude()
+                        .on_mouse_down(
+                            gpui::MouseButton::Left,
+                            cx.listener(|v, _, w, cx| {
+                                v.more_open = false;
+                                w.focus(&v.focus, cx);
+                                cx.notify()
+                            }),
+                        ),
+                ))
+                .child(gpui::deferred(self.more(window, cx)).with_priority(1))
+            })
             .child(divider_h())
             .child(
                 div()
@@ -781,27 +885,20 @@ impl gpui::Render for FilesView {
                         d.child(divider_v()).child(self.preview_panel())
                     }),
             )
-            .child(divider_h())
-            .child(
-                row()
-                    .px_3()
-                    .py_1()
-                    .child(div().flex_1().text_color(color(Role::Muted)).child(
-                        if self.status.is_empty() {
-                            format!(
-                                "{} pane active · read-only until Apply",
-                                if self.active == 0 { "Left" } else { "Right" }
-                            )
-                        } else {
-                            self.status.clone()
-                        },
-                    ))
-                    .child(muted(if self.effect_busy {
-                        "Working…"
-                    } else {
-                        "Baby Dragon"
-                    })),
-            );
+            .when(!self.status.is_empty() || self.effect_busy, |d| {
+                d.child(divider_h()).child(
+                    row()
+                        .px_3()
+                        .py_1()
+                        .child(
+                            div()
+                                .flex_1()
+                                .text_color(color(Role::Muted))
+                                .child(self.status.clone()),
+                        )
+                        .when(self.effect_busy, |d| d.child(muted("Working…"))),
+                )
+            });
         root.children(resize_grips(window)).into_any_element()
     }
 }

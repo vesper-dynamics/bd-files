@@ -35,3 +35,13 @@ surfaces and cancels without changes. Physical removable-device mounting,
 polkit authorization and input-level GUI interaction remain unverified. Optional
 runtime services: GIO, GNU timeout, UDisks2. No host service activation,
 mount/unmount, association change or user file mutation was tested.
+
+## Everyday file browser
+The default now has one navigation/location/filter row, New tab, New folder,
+and More. Open/rename/Trash are contextual only when an item is selected.
+Split, preview, hidden files, Open With and transfer actions remain reachable
+from an anchored More menu; Trash and drives also live in Places. The
+repeated location, developer shortcut list and empty developer status footer
+are gone. The active split pane retains a restrained focus edge.
+Strict tests and private headless guarded Open With/Trash review and native
+Wayland render passed. No real files or live system services were changed.

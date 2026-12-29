@@ -81,3 +81,10 @@ XDG MIME and Trash fixtures, and headless review/cancel screens. No real storage
 device, user defaults, or system service configuration is modified in tests.
 
 [Architecture](docs/architecture.md) · [Handoff](HANDOFF.md) · [Roadmap](ROADMAP.md) · [Repository mark](assets/repo-mark.svg)
+
+### A quieter default
+Navigation, location, filter and New folder remain immediately visible.
+Select a file for its usual actions; More exposes optional split, preview,
+hidden files and transfer controls, and Places contains Trash and Drives.
+The folder contents remain the main surface. All reviewed mutations and
+keyboard shortcuts continue to use the existing guard paths.
