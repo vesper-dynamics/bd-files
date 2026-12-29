@@ -1,27 +1,28 @@
 # bd-files
 
-<img align="right" src="assets/repo-mark.svg" width="96" height="96" alt="Baby Dragon file manager mark">
+<img align="right" src="assets/icons/hicolor/256x256/apps/org.babydragon.files.png" width="112" height="112" alt="Baby Dragon file manager mark">
 
-**Fast, native folder-first file browsing for Baby Dragon.** Familiar
-file manager layout with independent tabs, optional split panes, a places rail,
-instant fuzzy filtering and an optional bounded image/text preview (off by default).
+**A native Linux file manager for browsing, searching and organizing files without surprises.**
 
-[Architecture](docs/architecture.md) · [Verification](HANDOFF.md) · [Roadmap](ROADMAP.md)
+Part of [Baby Dragon](https://github.com/vesper-dynamics/baby-dragon), built in Rust using GPUI and shared suite components.
 
-Regular file activation honors the configured MIME default. For images and PDFs, the separate **Viewer** button explicitly starts [bd-viewer](https://github.com/vesper-dynamics/bd-viewer) (including sibling development binaries); the viewer is also the fallback when no MIME default exists.
+**Status:** active development (0.5.0-dev). Core browsing and reviewed file operations work; physical removable-device testing and additional file operations are ongoing.
+
+![Baby Dragon Files showing a synthetic project directory, with Places, search and file actions](assets/screenshots/main.png)
+
+*Actual application running in a private nested Wayland session, browsing a disposable synthetic directory.*
 
 ## Try it
 
-Clone [bd-gui](https://github.com/vesper-dynamics/bd-gui) and its dependencies
-and [bd-search](https://github.com/vesper-dynamics/bd-search) as siblings.
-The [Baby Dragon map](https://github.com/vesper-dynamics/baby-dragon) lists
-the complete checkout set.
+Use the [Baby Dragon checkout map](https://github.com/vesper-dynamics/baby-dragon) to get compatible sibling checkouts of [bd-gui](https://github.com/vesper-dynamics/bd-gui), [bd-search](https://github.com/vesper-dynamics/bd-search) and their dependencies. Build on Linux using the pinned Rust toolchain. MIME integration uses GIO and GNU timeout; removable drives use UDisks2 if available.
 
 ```sh
 cargo build --locked
 ./target/debug/bd-files
 ./target/debug/bd-files /path/to/folder
 ```
+
+## Features
 
 - **Ctrl+L** location, Enter to go; **Ctrl+F** filter. Fuzzy query uses bd-search.
 - **Ctrl+T / Ctrl+W** new/close active tab. Split toggles a second independently
@@ -43,6 +44,10 @@ cargo build --locked
   startup, or automatic mount. Refresh by reopening Drives.
 - Click column headings to sort; toggle hidden entries. Shared bd-theme changes
   repaint the application.
+
+Regular file activation honors the configured MIME default. For images and PDFs, the separate **Viewer** button explicitly starts [bd-viewer](https://github.com/vesper-dynamics/bd-viewer) if available (including sibling development binaries); Viewer is also the fallback when no MIME default exists.
+
+## File safety and limits
 
 No recursive inventory, no automatic mutation, no permanent-delete button.
 A name must be a single component. All destination collisions fail closed.
@@ -74,3 +79,5 @@ policy denial is shown instead of invoking privileged commands. Non-removable
 system filesystems are not offered. Tests use a disposable D-Bus mock, synthetic
 XDG MIME and Trash fixtures, and headless review/cancel screens. No real storage
 device, user defaults, or system service configuration is modified in tests.
+
+[Architecture](docs/architecture.md) · [Handoff](HANDOFF.md) · [Roadmap](ROADMAP.md) · [Repository mark](assets/repo-mark.svg)
