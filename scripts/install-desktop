@@ -12,3 +12,8 @@ test -x "$target/$profile/bd-files"
 install -Dm755 "$target/$profile/bd-files" "$prefix/bin/bd-files"
 install -Dm644 "$root/assets/org.babydragon.files.desktop" "$prefix/share/applications/org.babydragon.files.desktop"
 install -Dm644 "$root/assets/icons/hicolor/scalable/apps/org.babydragon.files.svg" "$prefix/share/icons/hicolor/scalable/apps/org.babydragon.files.svg"
+for icon in "$root"/assets/icons/hicolor/*/apps/org.babydragon.files.png; do
+    [ -f "$icon" ] || continue
+    size=$(basename "$(dirname "$(dirname "$icon")")")
+    install -Dm644 "$icon" "$prefix/share/icons/hicolor/$size/apps/org.babydragon.files.png"
+done
