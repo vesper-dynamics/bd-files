@@ -40,3 +40,20 @@ Do not run file operations on untrusted concurrently mutated trees.
 - `view/extensions.rs` and `view/render_extensions.rs` own the service
   dialogs, asynchronous enumeration, stale dialog generations, and reviewed
   commands.
+- `libarchive-ffi/` is a narrow, audited path crate wrapping only the required
+  system `libarchive` C reader/writer symbols over already-opened file
+  descriptors (`O_NOFOLLOW | O_CLOEXEC`), preserving `unsafe_code = "forbid"`
+  in `bd-files`.
+- `archive.rs` owns read-only archive inspection, virtual directory projection,
+  path/link/special-file validation, bounded extraction (8 GiB / 100k entries),
+  multi-format archive creation (ZIP, TAR, TAR+Gzip/XZ/Bzip2/Zstd, 7z),
+  in-memory password handling, integrity testing, and reviewed atomic rewrites.
+- `operations.rs` adds `Effect::CreateFile`, multi-item recursive `BatchPlan`
+  with explicit `ConflictMode`, previewed `BulkRenamePlan`, and bounded
+  `Properties` inspection.
+- `bookmarks.rs` manages bounded cooperative Places bookmarks under
+  `$XDG_CONFIG_HOME/baby-dragon/files-bookmarks.txt` without creating files on
+  read.
+- `view/archives.rs`, `view/actions.rs`, and `view/render_dialogs.rs` keep
+  archive workflows, clipboard/bulk-rename/properties actions, and context
+  menus modular and off the UI thread.

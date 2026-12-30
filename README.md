@@ -2,13 +2,13 @@
 
 <img align="right" src="assets/icons/hicolor/256x256/apps/org.babydragon.files.png" width="112" height="112" alt="Baby Dragon file manager mark">
 
-**A native Linux file manager for browsing, searching and organizing files without surprises.**
+**A native Linux file manager with built-in archive management for browsing, searching and organizing files without surprises.**
 
-Part of [Baby Dragon](https://github.com/vesper-dynamics/baby-dragon), built in Rust using GPUI and shared suite components.
+Part of [Baby Dragon](https://github.com/vesper-dynamics/baby-dragon), built in Rust using GPUI, shared suite components, and the system `libarchive` library.
 
-**Status:** active development (0.5.0-dev). Core browsing and reviewed file operations work; physical removable-device testing and additional file operations are ongoing.
+**Status:** active development (0.5.0-dev). Everyday folder browsing, multi-selection, recursive copy/move, bulk rename, bookmarks, properties, and full built-in archive management work; physical removable-device testing and cross-volume Trash remain ongoing.
 
-![Baby Dragon Files showing a synthetic project directory, with Places, search and file actions](assets/screenshots/main.png)
+![Baby Dragon Files showing a synthetic project directory, with Places, Bookmarks, search, and archives](assets/screenshots/main.png)
 
 *Actual application running in a private nested Wayland session, browsing a disposable synthetic directory.*
 
@@ -24,39 +24,40 @@ cargo build --locked
 
 ## Features
 
-- **Ctrl+L** location, Enter to go; **Ctrl+F** filter. Fuzzy query uses bd-search.
-- **Ctrl+T / Ctrl+W** new/close active tab. Split toggles a second independently
-  navigable pane. Back/forward/up and refresh follow the active pane.
-- Click a row to select; turn on Preview to read the selected file; double-click or Enter opens a folder or
-  explicitly asks the system to open a regular file. Arrow keys move selection.
-- **F2** rename. New folder, rename, copy a regular file to the other pane,
-  move to the other pane and move to Trash require a separate review and Apply.
-- **Open With…** shows registered MIME handlers and the current default. Choose
-  **Open once** or separately **Set default**, then review the exact app and
-  file/MIME type and Apply. GIO updates only the selected user MIME association.
-- **Trash** lists recoverable entries in the private Freedesktop home Trash.
-  Review a restore to its original location and Apply. The destination must
-  still exist as a real parent directory and the filename must be unused. No
-  directory creation, overwrite, permanent deletion, or automatic fallback.
-- **Drives** lists removable/USB filesystems from an already-running UDisks2.
-  Browse mounted paths or explicitly review Mount/Unmount. UDisks2 controls
-  mount location and authorization; no force-unmount, eject, format, service
-  startup, or automatic mount. Refresh by reopening Drives.
-- Click column headings to sort; toggle hidden entries. Shared bd-theme changes
-  repaint the application.
+- **Navigation & views**: **Ctrl+L** location, **Ctrl+F** fuzzy filter (`bd-search`), **Ctrl+T / Ctrl+W** tabs, **Ctrl+H** hidden files, **Backspace / Alt+Up** up one folder, **Alt+Left / Alt+Right** history, click column headers to sort (Name, Size, Modified), optional **Split view** and **Preview** pane.
+- **Multi-selection & clipboard**: single click, **Ctrl+Click** toggle, **Shift+Click** / **Shift+Up/Down** range select, **Ctrl+A** select all, **Ctrl+C / Ctrl+X / Ctrl+V** copy/cut/paste with explicit review and conflict policy (**Stop on conflict**, **Skip existing**, **Keep both** — never silent overwrites).
+- **File & folder operations**: **Ctrl+N** new file, **Ctrl+Shift+N** new folder, **F2** rename (single item) or **Bulk rename** with live preview (Replace, Prefix, Suffix, Numbered) when 2+ items are selected, **Delete** move to Trash, **Alt+Enter** Properties, right-click context menus, pointer drag-and-drop onto folders/bookmarks/split panes, recursive directory copy, and same-volume move.
+- **Built-in archive management (`libarchive`)**:
+  - Open archives (`.zip`, `.tar`, `.tar.gz`, `.tar.xz`, `.tar.bz2`, `.tar.zst`, `.7z`, `.rar`, `.cpio`, `.iso`, etc.) directly inside Files as a read-only virtual folder with navigation, fuzzy search, sorting, and multi-selection.
+  - **Extract here** and **Extract to…** for the entire archive or selected virtual entries, with explicit conflict handling, live progress, and cancellation.
+  - **Compress to archive…** creates `.zip` (with optional AES-256 password), `.tar`, `.tar.gz`, `.tar.xz`, `.tar.bz2`, `.tar.zst`, and `.7z`.
+  - **Atomic archive updates**: add copied files or remove selected entries from writable archives via sibling temporary rewrite and atomic replace, preserving the original untouched on failure or cancellation.
+  - **Encrypted archives & integrity testing**: interactive password prompt (never persisted) and read-only **Test archive integrity** without writing to disk.
+- **Places & bookmarks**: standard user folders, custom persistent folder bookmarks (`$XDG_CONFIG_HOME/baby-dragon/files-bookmarks.txt`), **Trash** with recovery metadata & restore, and **Drives** (removable/USB filesystems via an already-running UDisks2).
+- **Open With & Viewer**: **Open With…** lists registered MIME handlers with separate **Open once** and **Set default** review; **Open in Viewer** launches [bd-viewer](https://github.com/vesper-dynamics/bd-viewer) for images and PDFs.
 
-Regular file activation honors the configured MIME default. For images and PDFs, the separate **Viewer** button explicitly starts [bd-viewer](https://github.com/vesper-dynamics/bd-viewer) if available (including sibling development binaries); Viewer is also the fallback when no MIME default exists.
+![Browsing a tar.gz archive directly inside Baby Dragon Files as a virtual folder](assets/screenshots/archive-browse.png)
+
+![Right-click context menu over an archive entry with file and archive actions](assets/screenshots/file-actions.png)
+
+![Extract archive dialog with destination folder and conflict handling options](assets/screenshots/archive-dialog.png)
 
 ## File safety and limits
 
-No recursive inventory, no automatic mutation, no permanent-delete button.
-A name must be a single component. All destination collisions fail closed.
-Source stamps are rechecked; move/rename use Linux no-replace semantics.
-File copies use an exclusive temporary file and publish only when complete.
-Trash uses the user's private Freedesktop home trash with recovery metadata;
-cross-filesystem trash and moves fail without deleting the original.
-Directory copying, multi-selection, bulk rename, archive extraction/creation,
-drag-and-drop, per-volume Trash, and physical device testing are future work.
+No automatic mutation, no silent overwrite, no permanent-delete button.
+A name must be a single component. All destination collisions honor explicit
+review (**Stop on conflict**, **Skip existing**, or **Keep both**).
+Source stamps are rechecked; move/rename use Linux `renameat2(NOREPLACE)`.
+File and recursive folder copies use exclusive temporary files and
+`persist_noclobber`, never following symlinks or copying special files.
+Archive inspection is strictly read-only, validates every entry path (rejecting
+`..` traversal, absolute/backslash/drive paths, control characters, symlinks,
+hardlinks, and special files), and caps expanded size (8 GiB) and entry counts
+(100,000 entries). Archive passwords are held in memory only for the active
+operation and are never persisted. Atomic archive updates write to a sibling
+temporary file and replace only on full completion.
+Cross-filesystem moves fail cleanly without deleting the original.
+Per-volume Trash and physical removable-device verification remain future work.
 
 Previews read only the explicitly selected regular file, up to 32 KiB UTF-8 or
 8 MiB of PNG/JPEG/WebP with bounded dimensions. Links and special files are

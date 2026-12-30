@@ -1,10 +1,9 @@
 # Next milestones
 
-- Multiple selection, constrained recursive copy with conflict reporting, and
-  reviewed bulk rename with reversible per-item outcomes.
-- Archive creation/extraction with entry/path traversal, symlink and size
-  validation. Never extract automatically.
-- Freedesktop volume-specific trash and restore; keep permanent
-  deletion absent until user chooses a clear policy.
-- Drag-and-drop, thumbnail cache with cancellation, resizable panes, persistent
-  opt-in tabs/places, keyboard and accessibility validation on real devices.
+- Freedesktop volume-specific Trash and restore; keep permanent deletion absent
+  until the user chooses a clear policy.
+- Thumbnail cache with cancellation, resizable split panes, and optional
+  persistent tab sessions.
+- Physical removable-device mounting, polkit authorization, and hardware
+  pointer/keyboard accessibility validation on real workstations.
+- Cross-volume move option with explicit copy-verify-trash review.

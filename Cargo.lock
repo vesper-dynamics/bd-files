@@ -532,6 +532,7 @@ dependencies = [
  "gpui_platform",
  "image",
  "jiff",
+ "libarchive-ffi",
  "rustix",
  "tempfile",
  "wayland-client",
@@ -2734,6 +2735,10 @@ name = "lebe"
 version = "0.5.3"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "7a79a3332a6609480d7d0c9eab957bca6b455b91bb84e66d19f5ff66294b85b8"
+
+[[package]]
+name = "libarchive-ffi"
+version = "0.5.0-dev"
 
 [[package]]
 name = "libc"

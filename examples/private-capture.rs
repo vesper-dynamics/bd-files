@@ -76,7 +76,11 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         std::env::var("WAYLAND_DISPLAY").as_deref(),
         Ok("bd-dragon-1")
     );
-    assert!(std::env::var("XDG_RUNTIME_DIR")?.starts_with("/tmp/bd-files-smoke."));
+    let runtime = std::env::var("XDG_RUNTIME_DIR")?;
+    assert!(
+        runtime.starts_with("/tmp/bd-files-smoke.")
+            || runtime.starts_with("/tmp/bd-daily-driver-smoke.")
+    );
     let c = Connection::connect_to_env()?;
     let mut q = c.new_event_queue::<State>();
     let h = q.handle();
