@@ -9,8 +9,8 @@ use bd_files::{
 };
 use bd_gui::{
     ActionAvailability, ButtonVariant, Icon, Role, action_button, button_variant, col, color,
-    divider_h, divider_v, drag_spacer, icon_button, icon_view, keyboard_group, progress_bar,
-    resize_grips, row, section_label, titlebar_shell,
+    divider_h, divider_v, drag_spacer, header_menu_dropdown, header_menu_group_button, icon_button,
+    icon_view, keyboard_group, progress_bar, resize_grips, row, section_label, titlebar_shell,
 };
 use gpui::{
     AnyElement, Context, Div, IntoElement, MouseButton, SharedString, Window, div, prelude::*, px,
@@ -57,13 +57,14 @@ impl FilesView {
             window.window_decorations(),
             gpui::Decorations::Client { .. }
         );
+        let menu_expanded = self.header_menu.is_expanded() && !self.modal.is_open();
         let brand = row()
             .h_full()
             .px_1()
             .gap_1()
             .flex_none()
             .child(icon_view(Icon::Files, 18., Role::Accent))
-            .when(!navigation, |d| d.child("Files"))
+            .when(!navigation && !menu_expanded, |d| d.child("Files"))
             .when(client, |d| {
                 d.on_mouse_down(gpui::MouseButton::Left, |e, w, _| {
                     if e.click_count == 2 {
@@ -81,13 +82,11 @@ impl FilesView {
                 client && !window.is_maximized() && !window.is_fullscreen(),
                 |d| d.rounded_t_xl(),
             )
-            .child(brand)
-            .when(navigation, |d| {
-                d.child(self.navigation(cx))
-                    .child(drag_spacer(client).flex_none().w(px(48.)))
-            })
-            .when(!navigation, |d| d.child(drag_spacer(client)))
             .when(!self.modal.is_open(), |d| d.child(self.more_button(cx)))
+            .when(menu_expanded, |d| d.child(self.header_menu_bar(cx)))
+            .when(!menu_expanded, |d| d.child(brand))
+            .when(navigation, |d| d.child(self.navigation(cx)))
+            .child(drag_spacer(client).min_w(px(72.)))
             .when(client, |d| {
                 d.child(bd_gui::header_window_buttons(window, |_, w, _| {
                     w.remove_window()
@@ -95,87 +94,98 @@ impl FilesView {
             })
     }
     fn more_button(&self, cx: &mut Context<Self>) -> impl IntoElement {
-        icon_button("more", Icon::Menu, "More actions", self.more_open).on_click(cx.listener(
-            |v, _, _, cx| {
-                v.more_open = !v.more_open;
+        icon_button("more", Icon::Menu, "Menu", self.header_menu.is_expanded()).on_click(
+            cx.listener(|v, _, w, cx| {
+                v.header_menu.toggle();
+                if !v.header_menu.is_expanded() {
+                    w.focus(&v.focus, cx);
+                }
                 cx.notify()
-            },
-        ))
+            }),
+        )
+    }
+    fn header_menu_bar(&self, cx: &mut Context<Self>) -> Div {
+        let active = self.header_menu.active_group;
+        let mut bar = row().flex_none().gap_1().items_center().px_1();
+        for (index, label) in ["File", "Edit", "View", "Go"].into_iter().enumerate() {
+            bar = bar.child(
+                header_menu_group_button(
+                    ("header-menu-group", index),
+                    label,
+                    active == Some(index),
+                )
+                .on_hover(cx.listener(move |v, hovered: &bool, _, cx| {
+                    if *hovered {
+                        v.header_menu.hover_group(index);
+                        cx.notify();
+                    }
+                }))
+                .on_click(cx.listener(move |v, _, _, cx| {
+                    v.header_menu.toggle_group(index);
+                    cx.notify();
+                })),
+            );
+        }
+        bar
     }
     fn navigation(&self, cx: &mut Context<Self>) -> Div {
         let busy = self.tab().busy;
         let ready = !busy && !self.effect_busy;
-        let ghost = ButtonVariant::Ghost;
-        let mut nav = row()
+        let can_back = !busy && self.tab().cursor > 0;
+        let can_up = !busy && (self.tab().in_archive() || self.tab().path.parent().is_some());
+        row()
             .flex_1()
             .min_w(px(0.))
+            .max_w(px(560.))
             .gap_1()
+            .items_center()
             .child(
-                action_button(
-                    "back",
-                    "←",
-                    ghost,
-                    available(!busy && self.tab().cursor > 0),
-                    cx.listener(|v, _, _, cx| v.history(Visit::Back, cx)),
-                )
-                .aria_label("Back"),
+                icon_button("back", Icon::Back, "Back · Alt+Left", false).when(can_back, |d| {
+                    d.on_click(cx.listener(|v, _, _, cx| v.history(Visit::Back, cx)))
+                }),
             )
             .child(
-                action_button(
-                    "forward",
-                    "→",
-                    ghost,
-                    available(!busy && self.tab().cursor + 1 < self.tab().history.len()),
-                    cx.listener(|v, _, _, cx| v.history(Visit::Forward, cx)),
-                )
-                .aria_label("Forward"),
+                icon_button("up", Icon::ArrowUp, "Up one folder · Alt+Up", false)
+                    .when(can_up, |d| d.on_click(cx.listener(|v, _, _, cx| v.up(cx)))),
             )
+            .child(div().flex_1().min_w(px(140.)).child(self.address.clone()))
             .child(
-                action_button(
-                    "up",
-                    "↑",
-                    ghost,
-                    available(
-                        !busy && (self.tab().in_archive() || self.tab().path.parent().is_some()),
-                    ),
-                    cx.listener(|v, _, _, cx| v.up(cx)),
+                icon_button(
+                    "new-folder",
+                    Icon::NewFolder,
+                    "New folder · Ctrl+Shift+N",
+                    false,
                 )
-                .aria_label("Up one folder"),
+                .when(ready && self.tab().directory.is_some(), |d| {
+                    d.on_click(
+                        cx.listener(|v, _, w, cx| v.name_dialog(Effect::CreateFolder, w, cx)),
+                    )
+                }),
             )
-            .child(
-                action_button(
-                    "refresh",
-                    "↻",
-                    ghost,
-                    available(!busy),
-                    cx.listener(|v, _, _, cx| v.history(Visit::Refresh, cx)),
-                )
-                .aria_label("Refresh"),
-            );
-        nav = nav
-            .child(div().flex_1().min_w(px(90.)).child(self.address.clone()))
-            .child(action_button(
-                "go",
-                "Go",
-                ghost,
-                available(!busy),
-                cx.listener(|v, _, _, cx| v.go(cx)),
-            ))
-            .child(div().w(px(180.)).child(self.filter.clone()))
             .child(
                 icon_button("new-tab", Icon::Plus, "New tab · Ctrl+T", false)
                     .on_click(cx.listener(|v, _, _, cx| v.new_tab(cx))),
             )
-            .child(action_button(
-                "new-folder",
-                "New folder",
-                ghost,
-                available(ready && self.tab().directory.is_some()),
-                cx.listener(|v, _, w, cx| v.name_dialog(Effect::CreateFolder, w, cx)),
-            ));
-        nav
     }
-    fn more(&self, window: &Window, cx: &mut Context<Self>) -> impl IntoElement {
+    fn filter_bar(&self, cx: &mut Context<Self>) -> Div {
+        row()
+            .flex_none()
+            .w_full()
+            .px_3()
+            .py_1()
+            .gap_2()
+            .items_center()
+            .bg(color(Role::Panel))
+            .border_b_1()
+            .border_color(color(Role::Border).opacity(0.45))
+            .child(icon_view(Icon::Search, 16., Role::Muted))
+            .child(div().flex_1().max_w(px(320.)).child(self.filter.clone()))
+            .child(
+                icon_button("close-filter", Icon::Close, "Close filter · Esc", false)
+                    .on_click(cx.listener(|v, _, w, cx| v.dismiss_filter(w, cx))),
+            )
+    }
+    fn more(&self, group: usize, window: &Window, cx: &mut Context<Self>) -> impl IntoElement {
         let ready = !self.tab().busy && !self.effect_busy;
         let in_archive = self.tab().in_archive();
         let selected_entries = self.tab().selected_entries();
@@ -185,344 +195,388 @@ impl FilesView {
         let ghost = ButtonVariant::Ghost;
         let other_ready = self.split && !self.panes[1 - self.active].tab().busy;
         let bookmarked = self.bookmarks.iter().any(|b| b.path == self.tab().path);
-        let dismiss = |v: &mut Self, cx: &mut Context<Self>| {
-            v.more_open = false;
+        let dismiss = |v: &mut Self, w: &mut Window, cx: &mut Context<Self>| {
+            v.header_menu.dismiss();
+            w.focus(&v.focus, cx);
             cx.notify()
         };
-        bd_gui::card()
+        let left_offset = match group {
+            0 => px(44.),
+            1 => px(88.),
+            2 => px(134.),
+            _ => px(184.),
+        };
+        let mut menu = header_menu_dropdown()
             .id("files-more")
             .absolute()
-            .top(px(bd_gui::HEADER_HEIGHT + 1.))
-            .right(bd_gui::header_menu_right(window))
-            .w(px(245.))
+            .top(px(bd_gui::HEADER_HEIGHT + 2.))
+            .left(left_offset)
+            .w(px(235.))
             .max_h((window.viewport_size().height - px(95.)).max(px(100.)))
             .overflow_y_scroll()
-            .occlude()
-            .shadow_lg()
-            .p_2()
-            .flex()
-            .flex_col()
-            .gap_1()
-            .when(!in_archive, |d| {
-                let target_dir = selected
-                    .as_ref()
-                    .filter(|e| e.kind == Kind::Folder)
-                    .map(|e| e.path.clone())
-                    .unwrap_or_else(|| self.tab().path.clone());
-                d.child(action_button(
-                    "more-open-terminal",
-                    "Open Terminal Here",
-                    ghost,
-                    available(ready),
-                    cx.listener(move |v, _, _, cx| {
-                        dismiss(v, cx);
-                        v.open_terminal_here(target_dir.clone(), cx);
-                    }),
-                ))
-            })
-            .when(!in_archive && sel_count > 0, |d| {
-                d.when(selected.is_some(), |d| {
-                    d.child(action_button(
+            .occlude();
+
+        match group {
+            // File
+            0 => {
+                if !in_archive && let Some(sel) = selected {
+                    menu = menu.child(action_button(
                         "open",
                         if is_archive { "Open archive" } else { "Open" },
                         ghost,
                         available(ready),
-                        cx.listener(move |v, _, _, cx| {
-                            dismiss(v, cx);
+                        cx.listener(move |v, _, w, cx| {
+                            dismiss(v, w, cx);
                             v.open_selected(cx)
                         }),
-                    ))
-                })
-                .when(is_archive, |d| {
-                    d.child(action_button(
-                        "more-extract-here",
-                        "Extract here…",
+                    ));
+                    if sel.kind == Kind::File {
+                        menu = menu.child(action_button(
+                            "open-with",
+                            "Open with…",
+                            ghost,
+                            available(ready),
+                            cx.listener(move |v, _, w, cx| {
+                                dismiss(v, w, cx);
+                                v.open_with(w, cx)
+                            }),
+                        ));
+                        if bd_files::open_viewer::supported(&sel.path) {
+                            menu = menu.child(action_button(
+                                "viewer",
+                                "Open in Viewer",
+                                ghost,
+                                available(ready),
+                                cx.listener(move |v, _, w, cx| {
+                                    dismiss(v, w, cx);
+                                    v.open_viewer(cx)
+                                }),
+                            ));
+                        }
+                    }
+                    if is_archive {
+                        menu = menu
+                            .child(action_button(
+                                "more-extract-here",
+                                "Extract here…",
+                                ghost,
+                                available(ready),
+                                cx.listener(move |v, _, w, cx| {
+                                    dismiss(v, w, cx);
+                                    v.start_extract(true, w, cx)
+                                }),
+                            ))
+                            .child(action_button(
+                                "more-extract-to",
+                                "Extract to…",
+                                ghost,
+                                available(ready),
+                                cx.listener(move |v, _, w, cx| {
+                                    dismiss(v, w, cx);
+                                    v.start_extract(false, w, cx)
+                                }),
+                            ))
+                            .child(action_button(
+                                "more-test-archive",
+                                "Test archive integrity",
+                                ghost,
+                                available(ready),
+                                cx.listener(move |v, _, w, cx| {
+                                    dismiss(v, w, cx);
+                                    v.test_archive_integrity(None, cx)
+                                }),
+                            ));
+                    }
+                    menu = menu.child(divider_h());
+                }
+                if !in_archive {
+                    let target_dir = selected
+                        .as_ref()
+                        .filter(|e| e.kind == Kind::Folder)
+                        .map(|e| e.path.clone())
+                        .unwrap_or_else(|| self.tab().path.clone());
+                    menu = menu
+                        .child(action_button(
+                            "new-file",
+                            "New file…",
+                            ghost,
+                            available(ready && self.tab().directory.is_some()),
+                            cx.listener(move |v, _, w, cx| {
+                                dismiss(v, w, cx);
+                                v.name_dialog(Effect::CreateFile, w, cx)
+                            }),
+                        ))
+                        .child(action_button(
+                            "menu-new-folder",
+                            "New folder…",
+                            ghost,
+                            available(ready && self.tab().directory.is_some()),
+                            cx.listener(move |v, _, w, cx| {
+                                dismiss(v, w, cx);
+                                v.name_dialog(Effect::CreateFolder, w, cx)
+                            }),
+                        ))
+                        .child(action_button(
+                            "more-open-terminal",
+                            "Open Terminal Here",
+                            ghost,
+                            available(ready),
+                            cx.listener(move |v, _, w, cx| {
+                                dismiss(v, w, cx);
+                                v.open_terminal_here(target_dir.clone(), cx);
+                            }),
+                        ));
+                    if sel_count > 0 {
+                        menu = menu
+                            .child(divider_h())
+                            .child(action_button(
+                                "more-compress",
+                                "Compress to archive…",
+                                ghost,
+                                available(ready),
+                                cx.listener(move |v, _, w, cx| {
+                                    dismiss(v, w, cx);
+                                    v.open_create_archive(w, cx)
+                                }),
+                            ))
+                            .child(action_button(
+                                "more-props",
+                                "Properties",
+                                ghost,
+                                available(ready),
+                                cx.listener(move |v, _, w, cx| {
+                                    dismiss(v, w, cx);
+                                    v.open_properties(w, cx)
+                                }),
+                            ));
+                    }
+                    menu = menu.child(divider_h());
+                }
+                menu = menu.child(action_button(
+                    "close-tab",
+                    "Close tab",
+                    ghost,
+                    available(self.panes[self.active].tabs.len() > 1),
+                    cx.listener(move |v, _, w, cx| {
+                        dismiss(v, w, cx);
+                        v.close_tab(cx)
+                    }),
+                ));
+            }
+            // Edit
+            1 => {
+                menu = menu
+                    .child(action_button(
+                        "more-copy",
+                        "Copy",
                         ghost,
-                        available(ready),
+                        available(ready && !in_archive && sel_count > 0),
                         cx.listener(move |v, _, w, cx| {
-                            dismiss(v, cx);
-                            v.start_extract(true, w, cx)
+                            dismiss(v, w, cx);
+                            v.set_clipboard(BatchEffect::Copy, cx)
                         }),
                     ))
                     .child(action_button(
-                        "more-extract-to",
-                        "Extract to…",
+                        "more-cut",
+                        "Cut",
                         ghost,
-                        available(ready),
+                        available(ready && !in_archive && sel_count > 0),
                         cx.listener(move |v, _, w, cx| {
-                            dismiss(v, cx);
-                            v.start_extract(false, w, cx)
+                            dismiss(v, w, cx);
+                            v.set_clipboard(BatchEffect::Move, cx)
                         }),
                     ))
                     .child(action_button(
-                        "more-test-archive",
-                        "Test archive integrity",
+                        "more-paste",
+                        "Paste here…",
                         ghost,
-                        available(ready),
-                        cx.listener(move |v, _, _, cx| {
-                            dismiss(v, cx);
-                            v.test_archive_integrity(None, cx)
+                        available(ready && !in_archive && self.clipboard.is_some()),
+                        cx.listener(move |v, _, w, cx| {
+                            dismiss(v, w, cx);
+                            v.paste_clipboard(w, cx)
+                        }),
+                    ));
+                if other_ready && !in_archive && sel_count > 0 {
+                    menu = menu
+                        .child(divider_h())
+                        .child(action_button(
+                            "copy",
+                            "Copy to other pane",
+                            ghost,
+                            available(ready),
+                            cx.listener(move |v, _, w, cx| {
+                                dismiss(v, w, cx);
+                                v.transfer(BatchEffect::Copy, w, cx)
+                            }),
+                        ))
+                        .child(action_button(
+                            "move",
+                            "Move to other pane",
+                            ghost,
+                            available(ready),
+                            cx.listener(move |v, _, w, cx| {
+                                dismiss(v, w, cx);
+                                v.transfer(BatchEffect::Move, w, cx)
+                            }),
+                        ));
+                }
+                menu = menu
+                    .child(divider_h())
+                    .child(action_button(
+                        "rename",
+                        if sel_count > 1 {
+                            "Bulk rename…"
+                        } else {
+                            "Rename"
+                        },
+                        ghost,
+                        available(ready && !in_archive && sel_count > 0),
+                        cx.listener(move |v, _, w, cx| {
+                            dismiss(v, w, cx);
+                            v.rename_or_bulk(w, cx)
                         }),
                     ))
-                })
-                .child(action_button(
-                    "more-copy",
-                    "Copy",
-                    ghost,
-                    available(ready),
-                    cx.listener(move |v, _, _, cx| {
-                        dismiss(v, cx);
-                        v.set_clipboard(BatchEffect::Copy, cx)
-                    }),
-                ))
-                .child(action_button(
-                    "more-cut",
-                    "Cut",
-                    ghost,
-                    available(ready),
-                    cx.listener(move |v, _, _, cx| {
-                        dismiss(v, cx);
-                        v.set_clipboard(BatchEffect::Move, cx)
-                    }),
-                ))
-                .child(action_button(
-                    "more-compress",
-                    "Compress to archive…",
-                    ghost,
-                    available(ready),
-                    cx.listener(move |v, _, w, cx| {
-                        dismiss(v, cx);
-                        v.open_create_archive(w, cx)
-                    }),
-                ))
-                .child(action_button(
-                    "rename",
-                    if sel_count > 1 {
-                        "Bulk rename…"
-                    } else {
-                        "Rename"
-                    },
-                    ghost,
-                    available(ready),
-                    cx.listener(move |v, _, w, cx| {
-                        dismiss(v, cx);
-                        v.rename_or_bulk(w, cx)
-                    }),
-                ))
-                .child(action_button(
-                    "trash",
-                    "Move to Trash",
-                    ghost,
-                    available(ready),
-                    cx.listener(move |v, _, w, cx| {
-                        dismiss(v, cx);
-                        v.trash(w, cx)
-                    }),
-                ))
-                .child(action_button(
-                    "more-props",
-                    "Properties",
-                    ghost,
-                    available(ready),
-                    cx.listener(move |v, _, w, cx| {
-                        dismiss(v, cx);
-                        v.open_properties(w, cx)
-                    }),
-                ))
-                .child(divider_h())
-            })
-            .when(!in_archive && self.clipboard.is_some(), |d| {
-                d.child(action_button(
-                    "more-paste",
-                    "Paste here…",
-                    ghost,
-                    available(ready),
-                    cx.listener(move |v, _, w, cx| {
-                        dismiss(v, cx);
-                        v.paste_clipboard(w, cx)
-                    }),
-                ))
-            })
-            .when(!in_archive, |d| {
-                d.child(action_button(
-                    "new-file",
-                    "New file…",
-                    ghost,
-                    available(ready && self.tab().directory.is_some()),
-                    cx.listener(move |v, _, w, cx| {
-                        dismiss(v, cx);
-                        v.name_dialog(Effect::CreateFile, w, cx)
-                    }),
-                ))
-                .child(action_button(
-                    "bookmark-folder",
-                    if bookmarked {
-                        "Remove bookmark"
-                    } else {
-                        "Bookmark this folder"
-                    },
-                    ghost,
-                    available(ready && self.bookmark_store.is_some()),
-                    cx.listener(move |v, _, _, cx| {
-                        dismiss(v, cx);
-                        v.toggle_bookmark_current(cx)
-                    }),
-                ))
-            })
-            .child(action_button(
-                "close-tab",
-                "Close tab",
-                ghost,
-                available(self.panes[self.active].tabs.len() > 1),
-                cx.listener(move |v, _, _, cx| {
-                    dismiss(v, cx);
-                    v.close_tab(cx)
-                }),
-            ))
-            .child(action_button(
-                "split",
-                if self.split {
-                    "Single pane"
-                } else {
-                    "Split view"
-                },
-                ghost,
-                ActionAvailability::Ready,
-                cx.listener(move |v, _, _, cx| {
-                    dismiss(v, cx);
-                    v.toggle_split(cx)
-                }),
-            ))
-            .child(action_button(
-                "preview",
-                if self.preview_on {
-                    "Hide preview"
-                } else {
-                    "Show preview"
-                },
-                ghost,
-                ActionAvailability::Ready,
-                cx.listener(move |v, _, _, cx| {
-                    dismiss(v, cx);
-                    v.toggle_preview(cx)
-                }),
-            ))
-            .child(action_button(
-                "hidden",
-                if self.tab().hidden {
-                    "Hide hidden files"
-                } else {
-                    "Show hidden files"
-                },
-                ghost,
-                ActionAvailability::Ready,
-                cx.listener(move |v, _, _, cx| {
-                    dismiss(v, cx);
-                    v.toggle_hidden(cx)
-                }),
-            ))
-            .child(action_button(
-                "trash-list",
-                "Trash",
-                ghost,
-                available(ready),
-                cx.listener(move |v, _, w, cx| {
-                    dismiss(v, cx);
-                    v.browse_trash(w, cx)
-                }),
-            ))
-            .child(action_button(
-                "drives",
-                "Drives",
-                ghost,
-                available(ready),
-                cx.listener(move |v, _, w, cx| {
-                    dismiss(v, cx);
-                    v.browse_drives(w, cx)
-                }),
-            ))
-            .when(selected.is_some_and(|e| e.kind == Kind::File), |d| {
-                d.child(action_button(
-                    "open-with",
-                    "Open with…",
-                    ghost,
-                    available(ready),
-                    cx.listener(move |v, _, w, cx| {
-                        dismiss(v, cx);
-                        v.open_with(w, cx)
-                    }),
-                ))
-            })
-            .when(
-                selected.is_some_and(|e| {
-                    e.kind == Kind::File && bd_files::open_viewer::supported(&e.path)
-                }),
-                |d| {
-                    d.child(action_button(
-                        "viewer",
-                        "Open in Viewer",
+                    .child(action_button(
+                        "trash",
+                        "Move to Trash",
                         ghost,
-                        available(ready),
-                        cx.listener(move |v, _, _, cx| {
-                            dismiss(v, cx);
-                            v.open_viewer(cx)
+                        available(ready && !in_archive && sel_count > 0),
+                        cx.listener(move |v, _, w, cx| {
+                            dismiss(v, w, cx);
+                            v.trash(w, cx)
+                        }),
+                    ));
+            }
+            // View
+            2 => {
+                menu = menu
+                    .child(action_button(
+                        "split",
+                        if self.split {
+                            "Single pane"
+                        } else {
+                            "Split view"
+                        },
+                        ghost,
+                        ActionAvailability::Ready,
+                        cx.listener(move |v, _, w, cx| {
+                            dismiss(v, w, cx);
+                            v.toggle_split(cx)
                         }),
                     ))
-                },
-            )
-            .when(other_ready && !in_archive && sel_count > 0, |d| {
-                d.child(action_button(
-                    "copy",
-                    "Copy to other pane",
-                    ghost,
-                    available(ready),
-                    cx.listener(move |v, _, w, cx| {
-                        dismiss(v, cx);
-                        v.transfer(BatchEffect::Copy, w, cx)
-                    }),
-                ))
-                .child(action_button(
-                    "move",
-                    "Move to other pane",
-                    ghost,
-                    available(ready),
-                    cx.listener(move |v, _, w, cx| {
-                        dismiss(v, cx);
-                        v.transfer(BatchEffect::Move, w, cx)
-                    }),
-                ))
-            })
+                    .child(action_button(
+                        "preview",
+                        if self.preview_on {
+                            "Hide preview"
+                        } else {
+                            "Show preview"
+                        },
+                        ghost,
+                        ActionAvailability::Ready,
+                        cx.listener(move |v, _, w, cx| {
+                            dismiss(v, w, cx);
+                            v.toggle_preview(cx)
+                        }),
+                    ))
+                    .child(action_button(
+                        "hidden",
+                        if self.tab().hidden {
+                            "Hide hidden files"
+                        } else {
+                            "Show hidden files"
+                        },
+                        ghost,
+                        ActionAvailability::Ready,
+                        cx.listener(move |v, _, w, cx| {
+                            dismiss(v, w, cx);
+                            v.toggle_hidden(cx)
+                        }),
+                    ));
+            }
+            // Go
+            _ => {
+                if !in_archive {
+                    menu = menu
+                        .child(action_button(
+                            "bookmark-folder",
+                            if bookmarked {
+                                "Remove bookmark"
+                            } else {
+                                "Bookmark this folder"
+                            },
+                            ghost,
+                            available(ready && self.bookmark_store.is_some()),
+                            cx.listener(move |v, _, w, cx| {
+                                dismiss(v, w, cx);
+                                v.toggle_bookmark_current(cx)
+                            }),
+                        ))
+                        .child(divider_h());
+                }
+                menu = menu
+                    .child(action_button(
+                        "trash-list",
+                        "Trash",
+                        ghost,
+                        available(ready),
+                        cx.listener(move |v, _, w, cx| {
+                            dismiss(v, w, cx);
+                            v.browse_trash(w, cx)
+                        }),
+                    ))
+                    .child(action_button(
+                        "drives",
+                        "Drives",
+                        ghost,
+                        available(ready),
+                        cx.listener(move |v, _, w, cx| {
+                            dismiss(v, w, cx);
+                            v.browse_drives(w, cx)
+                        }),
+                    ));
+            }
+        }
+        menu
     }
     fn places(&self, cx: &mut Context<Self>) -> Div {
+        let ready = !self.tab().busy && !self.effect_busy;
         let mut places = col()
-            .w(px(158.))
+            .w(px(168.))
             .flex_none()
             .gap_1()
             .p_3()
             .bg(color(Role::Panel))
             .child(section_label("Places"));
         if let Some(home) = &self.home {
-            for (index, (label, path)) in [
-                ("Home", home.clone()),
-                ("Documents", home.join("Documents")),
-                ("Downloads", home.join("Downloads")),
-                ("Pictures", home.join("Pictures")),
-                ("Music", home.join("Music")),
-                ("Root", std::path::PathBuf::from("/")),
+            for (index, (label, icon, path)) in [
+                ("Home", Icon::Home, home.clone()),
+                ("Documents", Icon::Document, home.join("Documents")),
+                ("Downloads", Icon::Download, home.join("Downloads")),
+                ("Pictures", Icon::Image, home.join("Pictures")),
+                ("Music", Icon::Music, home.join("Music")),
+                ("Root", Icon::HardDrive, std::path::PathBuf::from("/")),
             ]
             .into_iter()
             .enumerate()
             {
+                let active = self.tab().path == path;
                 places = places.child(
-                    div()
+                    row()
                         .id(("place", index))
                         .cursor_pointer()
-                        .rounded_md()
+                        .rounded(bd_gui::Shape::sm())
                         .px_2()
-                        .py_2()
-                        .hover(|d| d.bg(color(Role::Hover)))
-                        .when(self.tab().path == path, |d| d.bg(color(Role::Focus)))
-                        .child(label)
+                        .py(px(6.))
+                        .gap_2()
+                        .items_center()
+                        .when(active, |d| d.bg(color(Role::Focus)))
+                        .when(!active, |d| d.hover(|h| h.bg(color(Role::Hover))))
+                        .child(icon_view(
+                            icon,
+                            16.,
+                            if active { Role::Accent } else { Role::Muted },
+                        ))
+                        .child(div().truncate().child(label))
                         .on_click(cx.listener(move |v, _, _, cx| {
                             v.visit(v.active, path.clone(), Visit::Push, cx)
                         })),
@@ -535,22 +589,57 @@ impl FilesView {
                 )),
             );
         }
+        places = places
+            .child(divider_h())
+            .child(
+                row()
+                    .id("place-trash")
+                    .cursor_pointer()
+                    .rounded(bd_gui::Shape::sm())
+                    .px_2()
+                    .py(px(6.))
+                    .gap_2()
+                    .items_center()
+                    .hover(|d| d.bg(color(Role::Hover)))
+                    .child(icon_view(Icon::Trash, 16., Role::Muted))
+                    .child("Trash")
+                    .when(ready, |d| {
+                        d.on_click(cx.listener(|v, _, w, cx| v.browse_trash(w, cx)))
+                    }),
+            )
+            .child(
+                row()
+                    .id("place-drives")
+                    .cursor_pointer()
+                    .rounded(bd_gui::Shape::sm())
+                    .px_2()
+                    .py(px(6.))
+                    .gap_2()
+                    .items_center()
+                    .hover(|d| d.bg(color(Role::Hover)))
+                    .child(icon_view(Icon::HardDrive, 16., Role::Muted))
+                    .child("Drives")
+                    .when(ready, |d| {
+                        d.on_click(cx.listener(|v, _, w, cx| v.browse_drives(w, cx)))
+                    }),
+            );
         if !self.bookmarks.is_empty() {
             places = places.child(divider_h()).child(section_label("Bookmarks"));
             for (index, bm) in self.bookmarks.iter().enumerate() {
                 let open_path = bm.path.clone();
                 let drop_path = bm.path.clone();
                 let rm_path = bm.path.clone();
+                let active = self.tab().path == bm.path;
                 places = places.child(
                     row()
                         .id(("bookmark", index))
-                        .rounded_md()
+                        .rounded(bd_gui::Shape::sm())
                         .px_2()
                         .py_1()
-                        .gap_1()
+                        .gap_2()
                         .items_center()
-                        .hover(|d| d.bg(color(Role::Hover)))
-                        .when(self.tab().path == bm.path, |d| d.bg(color(Role::Focus)))
+                        .when(active, |d| d.bg(color(Role::Focus)))
+                        .when(!active, |d| d.hover(|h| h.bg(color(Role::Hover))))
                         .drag_over::<FileDrag>(|s, _, _, _| {
                             s.border_1().border_color(color(Role::Accent))
                         })
@@ -564,6 +653,11 @@ impl FilesView {
                                 cx,
                             );
                         }))
+                        .child(icon_view(
+                            Icon::Bookmark,
+                            15.,
+                            if active { Role::Accent } else { Role::Muted },
+                        ))
                         .child(
                             div()
                                 .id(("bookmark-open", index))
@@ -1530,10 +1624,11 @@ impl gpui::Render for FilesView {
                     div()
                         .id("compact-navigation")
                         .overflow_x_scroll()
-                        .child(self.navigation(cx).min_w(px(850.)).px_2().py_1()),
+                        .child(self.navigation(cx).min_w(px(420.)).px_2().py_1()),
                 )
             })
-            .when(self.more_open, |d| {
+            .when(self.filter_open, |d| d.child(self.filter_bar(cx)))
+            .when(self.header_menu.is_expanded(), |d| {
                 d.child(gpui::deferred(
                     div()
                         .absolute()
@@ -1545,13 +1640,15 @@ impl gpui::Render for FilesView {
                         .on_mouse_down(
                             gpui::MouseButton::Left,
                             cx.listener(|v, _, w, cx| {
-                                v.more_open = false;
+                                v.header_menu.dismiss();
                                 w.focus(&v.focus, cx);
                                 cx.notify()
                             }),
                         ),
                 ))
-                .child(gpui::deferred(self.more(window, cx)).with_priority(1))
+                .when_some(self.header_menu.active_group, |d, group| {
+                    d.child(gpui::deferred(self.more(group, window, cx)).with_priority(1))
+                })
             })
             .when_some(self.context_menu.clone(), |d, menu| {
                 d.child(gpui::deferred(

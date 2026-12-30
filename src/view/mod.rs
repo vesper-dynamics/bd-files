@@ -131,7 +131,8 @@ pub struct FilesView {
     active: usize,
     split: bool,
     preview_on: bool,
-    more_open: bool,
+    header_menu: bd_gui::HeaderMenuState,
+    filter_open: bool,
     next_id: u64,
     address: Entity<TextField>,
     filter: Entity<TextField>,
@@ -233,7 +234,8 @@ impl FilesView {
             active: 0,
             split: false,
             preview_on: false,
-            more_open: false,
+            header_menu: bd_gui::HeaderMenuState::default(),
+            filter_open: false,
             next_id: 3,
             address,
             filter,
@@ -744,6 +746,17 @@ impl FilesView {
         })
         .detach();
     }
+    pub(super) fn dismiss_filter(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        self.filter_open = false;
+        if !self.tab().filter.is_empty() {
+            self.tab_mut().filter.clear();
+            self.filter.update(cx, |f, cx| {
+                let _ = f.set_text(String::new(), cx);
+            });
+        }
+        window.focus(&self.focus, cx);
+        cx.notify();
+    }
     fn key(&mut self, event: &gpui::KeyDownEvent, window: &mut Window, cx: &mut Context<Self>) {
         if window.default_prevented()
             || self.filter.read(cx).is_composing()
@@ -760,9 +773,11 @@ impl FilesView {
         if k.key == "escape" {
             if self.context_menu.take().is_some() {
                 window.focus(&self.focus, cx);
-            } else if self.more_open {
-                self.more_open = false;
+            } else if self.header_menu.is_expanded() {
+                self.header_menu.dismiss();
                 window.focus(&self.focus, cx);
+            } else if self.filter_open {
+                self.dismiss_filter(window, cx);
             } else if !self.tab().selected_entries().is_empty() {
                 self.tab_mut().clear_selection();
                 self.refresh_preview(cx);
@@ -774,7 +789,10 @@ impl FilesView {
         } else if m.control && !m.alt && !m.platform && !m.shift {
             match k.key.as_str() {
                 "l" => window.focus(&self.address.read(cx).focus_handle(cx), cx),
-                "f" => window.focus(&self.filter.read(cx).focus_handle(cx), cx),
+                "f" => {
+                    self.filter_open = true;
+                    window.focus(&self.filter.read(cx).focus_handle(cx), cx);
+                }
                 "t" => self.new_tab(cx),
                 "w" => self.close_tab(cx),
                 "r" => self.history(Visit::Refresh, cx),
