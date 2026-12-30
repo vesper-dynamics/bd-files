@@ -203,6 +203,23 @@ impl FilesView {
             .flex()
             .flex_col()
             .gap_1()
+            .when(!in_archive, |d| {
+                let target_dir = selected
+                    .as_ref()
+                    .filter(|e| e.kind == Kind::Folder)
+                    .map(|e| e.path.clone())
+                    .unwrap_or_else(|| self.tab().path.clone());
+                d.child(action_button(
+                    "more-open-terminal",
+                    "Open Terminal Here",
+                    ghost,
+                    available(ready),
+                    cx.listener(move |v, _, _, cx| {
+                        dismiss(v, cx);
+                        v.open_terminal_here(target_dir.clone(), cx);
+                    }),
+                ))
+            })
             .when(!in_archive && sel_count > 0, |d| {
                 d.when(selected.is_some(), |d| {
                     d.child(action_button(

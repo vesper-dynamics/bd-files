@@ -147,6 +147,34 @@ impl FilesView {
         };
         cx.notify();
     }
+    /// Launch Ember (`bd-ember`) with its working directory set to `dir` using
+    /// literal argv (never via a shell).
+    pub(super) fn open_terminal_here(&mut self, dir: std::path::PathBuf, cx: &mut Context<Self>) {
+        if !dir.is_dir() {
+            self.status = format!("Cannot open terminal: {} is not a folder", dir.display());
+            cx.notify();
+            return;
+        }
+        let program = std::env::current_exe()
+            .ok()
+            .and_then(|p| p.parent().map(|d| d.join("bd-ember")))
+            .filter(|p| p.is_file())
+            .unwrap_or_else(|| std::path::PathBuf::from("bd-ember"));
+        match std::process::Command::new(&program)
+            .arg("--working-directory")
+            .arg(&dir)
+            .spawn()
+        {
+            Ok(_) => {
+                self.status = format!("Opened Ember in {}", dir.display());
+            }
+            Err(err) => {
+                self.status = format!("Cannot launch bd-ember: {err}");
+            }
+        }
+        cx.notify();
+    }
+
     pub(super) fn open_default(&mut self, entry: Entry, cx: &mut Context<Self>) {
         if self.effect_busy {
             return;

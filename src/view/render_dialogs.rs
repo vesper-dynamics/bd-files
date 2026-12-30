@@ -451,6 +451,20 @@ pub(super) fn context_menu(
                     }),
                 ))
             })
+            .when(single.is_some_and(|e| e.kind == Kind::Folder), |d| {
+                let target_dir = single.map(|e| e.path.clone());
+                d.child(action_button(
+                    "ctx-open-terminal",
+                    "Open Terminal Here",
+                    ghost,
+                    avail(ready),
+                    cx.listener(move |v, _, _, cx| {
+                        dismiss(v, cx);
+                        let dir = target_dir.clone().unwrap_or_else(|| v.tab().path.clone());
+                        v.open_terminal_here(dir, cx);
+                    }),
+                ))
+            })
             .when(single.is_some_and(|e| e.kind == Kind::File), |d| {
                 d.child(action_button(
                     "ctx-open-with",
