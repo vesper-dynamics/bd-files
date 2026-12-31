@@ -535,8 +535,6 @@ dependencies = [
  "libarchive-ffi",
  "rustix",
  "tempfile",
- "wayland-client",
- "wayland-protocols-wlr",
  "zbus 5.19.0",
 ]
 

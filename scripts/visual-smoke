@@ -1,181 +1,54 @@
-#!/usr/bin/env bash
-# Isolated nested render & daily-driver screenshot capture.
-# Never connect to Plasma, physical DRM, or host X sockets.
-set -euo pipefail
-cd "$(dirname "$0")/.."
-root="$PWD"
-target="$(realpath -m "${CARGO_TARGET_DIR:-target}")"
-if [[ "${1:-}" != --isolated ]]; then
-    cargo build --locked --bin bd-files --example private-capture
-    (cd ../bd-compositor && cargo build --locked)
-    (cd ../bd-desktop && cargo build --locked --example overview-input)
-    comp="$root/../bd-compositor/target/debug/bd-compositor"
-    input="$root/../bd-desktop/target/debug/examples/overview-input"
-    if [[ -n "${CARGO_TARGET_DIR:-}" ]]; then comp="$target/debug/bd-compositor"; fi
-    mkdir -p "$root/target"
-    exec unshare --user --map-root-user --mount --net --pid --fork --mount-proc --propagation private bash -c '
-      set -e
-      mount -t tmpfs -o mode=1777,size=256M tmpfs /tmp
-      mkdir -m1777 /tmp/.X11-unix
-      exec "$1/scripts/visual-smoke" --isolated "$2" "$3" "$4"
-    ' bash "$root" "$target" "$comp" "$input"
-fi
-test "$(id -u)" = 0
-test "$(stat -f -c %T /tmp)" = tmpfs
-test ! -e /tmp/.X0-lock
-target=$2
-comp_binary=$3
-input_binary=$4
-tmp=$(mktemp -d /tmp/bd-daily-driver-smoke.XXXXXX)
-mkdir -p "$tmp"/{home,run,config/baby-dragon,cache,data,fixture/Documents,fixture/Music,fixture/Pictures,fixture/Projects/vesper-shell,fixture/Downloads,fixture/Archives}
-chmod 700 "$tmp/run"
-printf '# Baby Dragon\nThis is a synthetic file preview.\n' >"$tmp/fixture/README.md"
-printf 'Synthetic meeting notes\n' >"$tmp/fixture/notes.txt"
-printf '# Sample project\nA directory listing fixture.\n' >"$tmp/fixture/project-plan.md"
-printf 'task,status\nprototype,ready\nreview,pending\n' >"$tmp/fixture/tasks.csv"
-printf '{ "theme": "Vesper", "fixture": true }\n' >"$tmp/fixture/settings.json"
-printf 'Synthetic sample log\n' >"$tmp/fixture/session.log"
-printf '# Vesper Shell\nSynthetic release documentation.\n' >"$tmp/fixture/Projects/vesper-shell/README.md"
-printf 'fn main() {}\n' >"$tmp/fixture/Projects/vesper-shell/main.rs"
-printf 'version = "0.5.0-dev"\n' >"$tmp/fixture/Projects/vesper-shell/Cargo.toml"
+#!/usr/bin/env python3
+"""Browse a folder and an archive, and open the right-click and Extract dialogs."""
+from pathlib import Path
+import sys
+import zipfile
 
-# Create real synthetic ZIP and TAR.ZST archives in the disposable fixture.
-python3 - "$tmp/fixture" <<'PYARC'
-import pathlib, tarfile, zipfile, sys
-root = pathlib.Path(sys.argv[1])
-with zipfile.ZipFile(root / "design-assets.zip", "w", zipfile.ZIP_DEFLATED) as zf:
-    zf.writestr("icons/files.svg", "<svg xmlns='http://www.w3.org/2000/svg'/>\n")
-    zf.writestr("icons/archive.svg", "<svg xmlns='http://www.w3.org/2000/svg'/>\n")
-    zf.writestr("palette/vesper-dusk.json", '{"name":"Vesper Dusk"}\n')
-    zf.writestr("README.txt", "Synthetic design assets archive\n")
-with tarfile.open(root / "release-bundle.tar.gz", "w:gz") as tf:
-    tf.add(root / "Projects/vesper-shell", arcname="vesper-shell")
-    tf.add(root / "README.md", arcname="README.md")
-    tf.add(root / "settings.json", arcname="settings.json")
-PYARC
+from PIL import ImageChops
 
-# Seed a synthetic custom bookmark for Places.
-printf '%s\n' "$tmp/fixture/Projects" >"$tmp/config/baby-dragon/files-bookmarks.txt"
+sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "bd-testkit"))
+from bd_testkit import run
 
-cat >"$tmp/check.sh" <<'INNER'
-set -euo pipefail
-host= comp= app=
-cleanup(){ for pid in "${app:-}" "${comp:-}" "${host:-}";do [[ -z "$pid" ]]||kill -TERM "$pid" 2>/dev/null||true;done; }
-trap cleanup EXIT
-kwin_wayland --virtual --no-lockscreen --no-global-shortcuts --no-kactivities --socket bd-host --width 1440 --height 900 >"$TMPROOT/host.log" 2>&1 & host=$!
-for i in $(seq 1 100);do [[ -S "$XDG_RUNTIME_DIR/bd-host" ]]&&break;sleep .1;done
-test -S "$XDG_RUNTIME_DIR/bd-host"
-WAYLAND_DISPLAY=bd-host "$COMP" --nested --screencopy on --shell-program /usr/bin/sleep --shell-arg 60 >"$TMPROOT/comp.log" 2>&1 & comp=$!
-for i in $(seq 1 100);do [[ -S "$XDG_RUNTIME_DIR/bd-dragon-1" ]]&&break;sleep .1;done
-test -S "$XDG_RUNTIME_DIR/bd-dragon-1"
+FILES = {
+    "README.md": "# Baby Dragon\nThis is a synthetic file preview.\n",
+    "notes.txt": "Synthetic meeting notes\n",
+    "project-plan.md": "# Sample project\nA directory listing fixture.\n",
+    "tasks.csv": "task,status\nprototype,ready\nreview,pending\n",
+    "settings.json": '{ "theme": "Vesper", "fixture": true }\n',
+    "session.log": "Synthetic sample log\n",
+    "Projects/vesper-shell/README.md": "# Vesper Shell\nSynthetic release documentation.\n",
+    "Projects/vesper-shell/main.rs": "fn main() {}\n",
+}
 
-python3 - "$comp" <<'PY'
-import json, os, re, socket, subprocess, sys, time
 
-comp_pid = sys.argv[1]
-host_env = dict(os.environ, WAYLAND_DISPLAY="bd-host", BD_DAILY_SMOKE="private")
-nested_env = dict(os.environ, WAYLAND_DISPLAY="bd-dragon-1")
-tmproot = os.environ["TMPROOT"]
-app_bin = os.environ["APP"]
-capture_bin = os.environ["CAPTURE"]
-input_bin = os.environ["INPUT"]
-out_dir = os.environ["OUTDIR"]
+def test(kit):
+    for folder in ("Documents", "Music", "Pictures", "Downloads", "Archives"):
+        (kit.files / folder).mkdir()
+    for name, text in FILES.items():
+        kit.write(kit.files / name, text)
+    archive = kit.files / "design-assets.zip"
+    with zipfile.ZipFile(archive, "w") as bundle:
+        bundle.writestr("icons/files.svg", "<svg xmlns='http://www.w3.org/2000/svg'/>\n")
+        bundle.writestr("README.txt", "Synthetic design assets archive\n")
+    kit.write(kit.config / "baby-dragon/files-bookmarks.txt", f"{kit.files / 'Projects'}\n")
 
-def state():
-    try:
-        for pid in open(f"/proc/{comp_pid}/task/{comp_pid}/children").read().split():
-            env = dict(
-                x.split(b"=", 1)
-                for x in open(f"/proc/{pid}/environ", "rb").read().split(b"\0")
-                if b"=" in x
-            )
-            path, token = env.get(b"BD_CONTROL_SOCKET"), env.get(b"BD_CONTROL_TOKEN")
-            if not path or not token:
-                continue
-            with socket.socket(socket.AF_UNIX) as s:
-                s.settimeout(1.0)
-                s.connect(path)
-                s.sendall(json.dumps({"version": 1, "token": token.decode(), "action": {"kind": "snapshot"}}).encode() + b"\n")
-                return json.loads(s.makefile("rb").readline())
-    except (OSError, ValueError):
-        pass
-    return {}
-
-def wait(pred, label, timeout=10):
-    end = time.monotonic() + timeout
-    while time.monotonic() < end:
-        s = state()
-        if pred(s):
-            return s
-        time.sleep(0.1)
-    raise SystemExit(f"Timed out waiting for {label}: {state()}")
-
-def key(cmd, *args):
-    subprocess.run([input_bin, cmd, *map(str, args)], env=host_env, check=True, timeout=3)
-    time.sleep(0.25)
-
-def capture(name):
-    time.sleep(0.4)
-    subprocess.run(
-        [capture_bin, os.path.join(out_dir, name)],
-        env=dict(nested_env, BD_FILES_CAPTURE="private"),
-        check=True,
-        timeout=5,
-    )
-
-# Locate nested compositor origin inside virtual KWin.
-base = wait(lambda s: s.get("ok"), "compositor snapshot")
-query = subprocess.Popen(
-    ["busctl", "--address", os.environ["DBUS_SESSION_BUS_ADDRESS"], "call", "org.kde.KWin", "/KWin", "org.kde.KWin", "queryWindowInfo"],
-    stdout=subprocess.PIPE,
-)
-time.sleep(0.3)
-key("click", 720, 450)
-info = query.communicate(timeout=3)[0].decode()
-vals = {n: float(re.search(rf'"{n}" d (-?[0-9.]+)', info)[1]) for n in ("x", "y", "width", "height")}
-offset = (vals["x"], vals["y"] + vals["height"] - base["output_height"])
-
-def click(x, y):
-    key("click", x + offset[0], y + offset[1])
-
-def rclick(x, y):
-    key("right_click", x + offset[0], y + offset[1])
-
-# 1. Launch Files on synthetic fixture folder -> capture clean browsing (visual-smoke.png).
-app = subprocess.Popen([app_bin, f"{tmproot}/fixture"], env=nested_env)
-try:
-    s = wait(lambda s: len(s.get("windows", [])) == 1 and s["windows"][0].get("committed_geometry"), "Files window")
-    g = s["windows"][0]["committed_geometry"]
-    capture("visual-smoke.png")
-    print("PASS native GPUI file manager mapped in isolated nested compositor")
-
-    # 2. Right-click on the `design-assets.zip` archive row (row index 6 -> 6 folders above it) -> capture file-actions.png!
-    # Row height is 34px; header (42) + padding (8) + sort header (28) + divider = ~88px from window top.
-    # 6 folders * 34 = 204 -> archive row 6 is around y = g["y"] + 88 + 6*34 + 17 = g["y"] + 309.
-    row_x = g["x"] + 280
-    row_y = g["y"] + 309
-    rclick(row_x, row_y)
-    capture("file-actions.png")
-
-    # 3. Click "Extract here…" in the context menu (~95px below right-click) -> capture archive-dialog.png!
-    click(row_x + 60, row_y + 92)
-    time.sleep(0.4)
-    capture("archive-dialog.png")
-finally:
+    desktop = kit.desktop()
+    app = desktop.app("bd-files", kit.files)
+    window, = desktop.windows(1)
+    before = window.image("folder")
+    # Six folders sit above the archive in the list.
+    window.click(280, 309, "right")
+    menu = window.image("actions")
+    assert ImageChops.difference(before, menu).getbbox(), "the right-click menu must open"
+    window.click(340, 401)
+    assert ImageChops.difference(menu, window.image("extract")).getbbox(), "Extract must ask first"
     app.terminate()
-    app.wait(timeout=5)
-wait(lambda s: len(s.get("windows", [])) == 0, "Files closed")
+    desktop.windows(0)
 
-# 4. Launch Files directly on `release-bundle.tar.gz` -> capture live virtual archive browsing!
-app2 = subprocess.Popen([app_bin, f"{tmproot}/fixture/release-bundle.tar.gz"], env=nested_env)
-try:
-    wait(lambda s: len(s.get("windows", [])) == 1 and s["windows"][0].get("committed_geometry"), "Archive view mapped")
-    capture("archive-browse.png")
-    print("PASS direct archive browsing mapped in isolated nested compositor")
-finally:
-    app2.terminate()
-    app2.wait(timeout=5)
-PY
-kill -0 "$comp"
-INNER
-env -i PATH=/usr/bin:/bin USER=fixture HOME="$tmp/home" XDG_RUNTIME_DIR="$tmp/run" XDG_CONFIG_HOME="$tmp/config" XDG_CACHE_HOME="$tmp/cache" XDG_DATA_HOME="$tmp/data" LIBGL_ALWAYS_SOFTWARE=1 VK_DRIVER_FILES=/usr/share/vulkan/icd.d/lvp_icd.json QT_QPA_PLATFORM=offscreen TMPROOT="$tmp" APP="$target/debug/bd-files" COMP="$comp_binary" INPUT="$input_binary" CAPTURE="$target/debug/examples/private-capture" OUTDIR="$root/target" timeout -k 2s 60s "$root/../baby-dragon/scripts/private-bus" bash "$tmp/check.sh" || { cat "$tmp"/{host,comp}.log 2>/dev/null || true; exit 1; }
+    desktop.app("bd-files", archive)
+    window, = desktop.windows(1)
+    assert ImageChops.difference(before, window.image("archive")).getbbox()
+    assert not (kit.files / "design-assets").exists(), "looking must not extract"
+
+
+run(test, {"bd-files": ["bd-files"]})

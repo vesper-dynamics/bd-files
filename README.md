@@ -65,8 +65,8 @@ not followed by the preview. All directory and preview I/O runs away from
 the UI thread; stale completions cannot replace newer tab state.
 
 `./scripts/check` uses synthetic fixtures only. Optional `./scripts/visual-smoke`
-opens a real private nested Wayland display and captures the synthetic example
-to ignored `target/visual-smoke.png`. No host installation is performed.
+browses a synthetic folder and archive in a private session and leaves its
+pictures under `target/`.
 
 ## Optional desktop services
 
