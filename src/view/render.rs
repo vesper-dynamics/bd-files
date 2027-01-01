@@ -10,10 +10,13 @@ use bd_files::{
 use bd_gui::{
     ActionAvailability, ButtonVariant, Icon, Role, action_button, button_variant, col, color,
     divider_h, divider_v, drag_spacer, header_menu_dropdown, header_menu_group_button, icon_button,
-    icon_view, keyboard_group, progress_bar, resize_grips, row, section_label, titlebar_shell,
-};
-use gpui::{
-    AnyElement, Context, Div, IntoElement, MouseButton, SharedString, Window, div, prelude::*, px,
+    icon_view, keyboard_group,
+    prelude::*,
+    progress_bar, resize_grips, row, section_label, titlebar_shell,
+    ui::{
+        AnyElement, Context, Decorations, Div, FontWeight, IntoElement, MouseButton,
+        MouseDownEvent, ObjectFit, Render, SharedString, Stateful, Window, deferred, div, img, px,
+    },
 };
 
 #[derive(Clone)]
@@ -23,7 +26,7 @@ struct FileDrag {
 }
 
 struct FileDragPreview(String);
-impl gpui::Render for FileDragPreview {
+impl Render for FileDragPreview {
     fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
         div()
             .px_2()
@@ -53,10 +56,7 @@ pub(super) fn muted(text: impl Into<SharedString>) -> Div {
 
 impl FilesView {
     fn chrome(&self, window: &Window, cx: &mut Context<Self>, navigation: bool) -> Div {
-        let client = matches!(
-            window.window_decorations(),
-            gpui::Decorations::Client { .. }
-        );
+        let client = matches!(window.window_decorations(), Decorations::Client { .. });
         let menu_expanded = self.header_menu.is_expanded() && !self.modal.is_open();
         let brand = row()
             .h_full()
@@ -66,16 +66,14 @@ impl FilesView {
             .child(icon_view(Icon::Files, 18., Role::Accent))
             .when(!navigation && !menu_expanded, |d| d.child("Files"))
             .when(client, |d| {
-                d.on_mouse_down(gpui::MouseButton::Left, |e, w, _| {
+                d.on_mouse_down(MouseButton::Left, |e, w, _| {
                     if e.click_count == 2 {
                         w.zoom_window()
                     } else {
                         w.start_window_move()
                     }
                 })
-                .on_mouse_down(gpui::MouseButton::Right, |e, w, _| {
-                    w.show_window_menu(e.position)
-                })
+                .on_mouse_down(MouseButton::Right, |e, w, _| w.show_window_menu(e.position))
             });
         titlebar_shell()
             .when(
@@ -701,7 +699,7 @@ impl FilesView {
             ))
             .child(div().flex_1())
     }
-    fn pane(&self, index: usize, cx: &mut Context<Self>) -> gpui::Stateful<Div> {
+    fn pane(&self, index: usize, cx: &mut Context<Self>) -> Stateful<Div> {
         let pane = &self.panes[index];
         let tab = pane.tab();
         let is_active = index == self.active;
@@ -810,23 +808,20 @@ impl FilesView {
                                 .child(if encrypted { "Locked" } else { kind.label() }),
                         )
                     })
-                    .on_mouse_down(
-                        MouseButton::Right,
-                        move |e: &gpui::MouseDownEvent, w, cx| {
-                            rclicked.update(cx, |v, cx| {
-                                if !v.panes[index].tab().archive.as_ref().is_some_and(|a| {
-                                    a.row(row_index)
-                                        .is_some_and(|it| a.selected.contains(&it.virtual_path))
-                                }) {
-                                    v.select_click(index, row_index, false, false, w, cx);
-                                }
-                                v.context_menu = Some(ContextMenu {
-                                    position: e.position,
-                                });
-                                cx.notify();
+                    .on_mouse_down(MouseButton::Right, move |e: &MouseDownEvent, w, cx| {
+                        rclicked.update(cx, |v, cx| {
+                            if !v.panes[index].tab().archive.as_ref().is_some_and(|a| {
+                                a.row(row_index)
+                                    .is_some_and(|it| a.selected.contains(&it.virtual_path))
+                            }) {
+                                v.select_click(index, row_index, false, false, w, cx);
+                            }
+                            v.context_menu = Some(ContextMenu {
+                                position: e.position,
                             });
-                        },
-                    )
+                            cx.notify();
+                        });
+                    })
                     .on_click(move |event, w, cx| {
                         let mods = event.modifiers();
                         clicked.update(cx, |v, cx| {
@@ -945,24 +940,21 @@ impl FilesView {
                         });
                     })
                 })
-                .on_mouse_down(
-                    MouseButton::Right,
-                    move |e: &gpui::MouseDownEvent, w, cx| {
-                        rclicked.update(cx, |v, cx| {
-                            if !v.panes[index]
-                                .tab()
-                                .row(row_index)
-                                .is_some_and(|it| v.panes[index].tab().is_selected(&it.path))
-                            {
-                                v.select_click(index, row_index, false, false, w, cx);
-                            }
-                            v.context_menu = Some(ContextMenu {
-                                position: e.position,
-                            });
-                            cx.notify();
+                .on_mouse_down(MouseButton::Right, move |e: &MouseDownEvent, w, cx| {
+                    rclicked.update(cx, |v, cx| {
+                        if !v.panes[index]
+                            .tab()
+                            .row(row_index)
+                            .is_some_and(|it| v.panes[index].tab().is_selected(&it.path))
+                        {
+                            v.select_click(index, row_index, false, false, w, cx);
+                        }
+                        v.context_menu = Some(ContextMenu {
+                            position: e.position,
                         });
-                    },
-                )
+                        cx.notify();
+                    });
+                })
                 .on_click(move |event, w, cx| {
                     let mods = event.modifiers();
                     clicked.update(cx, |v, cx| {
@@ -1024,7 +1016,7 @@ impl FilesView {
                         .min_w(px(0.))
                         .truncate()
                         .text_size(px(12.))
-                        .font_weight(gpui::FontWeight::MEDIUM)
+                        .font_weight(FontWeight::MEDIUM)
                         .text_color(color(Role::Accent))
                         .child(loc),
                 )
@@ -1215,7 +1207,7 @@ impl FilesView {
                     .min_h(px(60.))
                     .on_mouse_down(
                         MouseButton::Right,
-                        cx.listener(move |v, e: &gpui::MouseDownEvent, _, cx| {
+                        cx.listener(move |v, e: &MouseDownEvent, _, cx| {
                             v.set_active(index, cx);
                             if v.context_menu.is_none() {
                                 v.tab_mut().clear_selection();
@@ -1271,10 +1263,10 @@ impl FilesView {
             PreviewView::Image(image, dimensions) => col()
                 .gap_2()
                 .child(
-                    gpui::img(image.clone())
+                    img(image.clone())
                         .w_full()
                         .max_h(px(300.))
-                        .object_fit(gpui::ObjectFit::Contain),
+                        .object_fit(ObjectFit::Contain),
                 )
                 .child(muted(dimensions.clone()))
                 .into_any_element(),
@@ -1577,7 +1569,7 @@ impl FilesView {
             .bg(bd_gui::canvas_bg())
     }
 }
-impl gpui::Render for FilesView {
+impl Render for FilesView {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         if self.modal.is_open() {
             return div()
@@ -1607,10 +1599,8 @@ impl gpui::Render for FilesView {
             .on_key_down(cx.listener(Self::key))
             .size_full()
             .when(
-                matches!(
-                    window.window_decorations(),
-                    gpui::Decorations::Client { .. }
-                ) && !window.is_maximized()
+                matches!(window.window_decorations(), Decorations::Client { .. })
+                    && !window.is_maximized()
                     && !window.is_fullscreen(),
                 |d| d.rounded_xl().overflow_hidden(),
             )
@@ -1629,7 +1619,7 @@ impl gpui::Render for FilesView {
             })
             .when(self.filter_open, |d| d.child(self.filter_bar(cx)))
             .when(self.header_menu.is_expanded(), |d| {
-                d.child(gpui::deferred(
+                d.child(deferred(
                     div()
                         .absolute()
                         .left_0()
@@ -1638,7 +1628,7 @@ impl gpui::Render for FilesView {
                         .bottom_0()
                         .occlude()
                         .on_mouse_down(
-                            gpui::MouseButton::Left,
+                            MouseButton::Left,
                             cx.listener(|v, _, w, cx| {
                                 v.header_menu.dismiss();
                                 w.focus(&v.focus, cx);
@@ -1647,11 +1637,11 @@ impl gpui::Render for FilesView {
                         ),
                 ))
                 .when_some(self.header_menu.active_group, |d, group| {
-                    d.child(gpui::deferred(self.more(group, window, cx)).with_priority(1))
+                    d.child(deferred(self.more(group, window, cx)).with_priority(1))
                 })
             })
             .when_some(self.context_menu.clone(), |d, menu| {
-                d.child(gpui::deferred(
+                d.child(deferred(
                     div().absolute().inset_0().occlude().on_mouse_down(
                         MouseButton::Left,
                         cx.listener(|v, _, w, cx| {
@@ -1662,7 +1652,7 @@ impl gpui::Render for FilesView {
                     ),
                 ))
                 .child(
-                    gpui::deferred(super::render_dialogs::context_menu(self, &menu, window, cx))
+                    deferred(super::render_dialogs::context_menu(self, &menu, window, cx))
                         .with_priority(1),
                 )
             })

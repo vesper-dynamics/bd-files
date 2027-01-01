@@ -1,6 +1,6 @@
 //! Explicit GUI entry point, or a synthetic headless paint smoke.
 mod view;
-use gpui::{App, AppContext};
+use bd_gui::ui::{App, AppContext};
 use std::path::PathBuf;
 
 fn main() {
@@ -39,7 +39,7 @@ fn main() {
         .or_else(|| std::env::var_os("HOME").map(PathBuf::from))
         .unwrap_or_else(|| PathBuf::from("/"));
     let app = if headless {
-        gpui_platform::headless()
+        bd_gui::headless_application()
     } else {
         bd_gui::application()
     };
@@ -47,16 +47,13 @@ fn main() {
     let result = passed.clone();
     app.run(move |cx: &mut App| {
         cx.on_window_closed(|cx, _| cx.quit()).detach();
-        bd_gui::start_theme_sync(cx, bd_gui::DesktopTheme::Vesper, None);
+        bd_gui::start_theme_sync(cx);
         let Ok(spec) = bd_gui::AppWindowSpec::standard("org.babydragon.files") else {
             cx.quit();
             return;
         };
         let mut options = spec.options(cx, None);
-        #[cfg(target_os = "linux")]
-        {
-            options.window_background = gpui::WindowBackgroundAppearance::Transparent;
-        }
+        bd_gui::apply_transparent_background(&mut options);
         let opened = cx.open_window(options, move |window, cx| {
             window.set_window_title("Baby Dragon Files");
             cx.new(|cx| view::FilesView::new(start, window, cx))

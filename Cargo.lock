@@ -528,8 +528,6 @@ version = "0.5.0-dev"
 dependencies = [
  "bd-gui",
  "bd-search",
- "gpui",
- "gpui_platform",
  "image",
  "jiff",
  "libarchive-ffi",

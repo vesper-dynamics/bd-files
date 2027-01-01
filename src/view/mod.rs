@@ -17,10 +17,13 @@ use bd_files::{
     preview::{self, ImageKind, Preview},
     trash::TrashPlan,
 };
-use bd_gui::{TextField, interaction::ModalScope};
-use gpui::{
-    AppContext, Context, Entity, FocusHandle, Focusable, Image, ImageFormat, Pixels, Point,
-    SharedString, UniformListScrollHandle, Window,
+use bd_gui::{
+    TextField,
+    interaction::ModalScope,
+    ui::{
+        AppContext, Context, Entity, FocusHandle, Focusable, Image, ImageFormat, KeyDownEvent,
+        Pixels, Point, ScrollStrategy, SharedString, UniformListScrollHandle, Window,
+    },
 };
 use std::{
     ffi::OsStr,
@@ -213,7 +216,7 @@ impl FilesView {
                 view.tab_mut().rebuild();
                 view.panes[view.active]
                     .scroll
-                    .scroll_to_item(0, gpui::ScrollStrategy::Top);
+                    .scroll_to_item(0, ScrollStrategy::Top);
                 view.refresh_preview(cx);
                 cx.notify();
             }
@@ -307,7 +310,7 @@ impl FilesView {
                     if current {
                         view.panes[pane]
                             .scroll
-                            .scroll_to_item(0, gpui::ScrollStrategy::Top);
+                            .scroll_to_item(0, ScrollStrategy::Top);
                         if view.active == pane {
                             view.sync_fields(cx);
                         }
@@ -332,7 +335,7 @@ impl FilesView {
         if self.tab_mut().archive_up() {
             self.panes[self.active]
                 .scroll
-                .scroll_to_item(0, gpui::ScrollStrategy::Top);
+                .scroll_to_item(0, ScrollStrategy::Top);
             self.sync_fields(cx);
             cx.notify();
             return;
@@ -388,7 +391,7 @@ impl FilesView {
                 }
                 self.panes[self.active]
                     .scroll
-                    .scroll_to_item(0, gpui::ScrollStrategy::Top);
+                    .scroll_to_item(0, ScrollStrategy::Top);
                 cx.notify();
             }
             return;
@@ -439,7 +442,7 @@ impl FilesView {
         self.panes[pane].active = index;
         self.panes[pane]
             .scroll
-            .scroll_to_item(0, gpui::ScrollStrategy::Top);
+            .scroll_to_item(0, ScrollStrategy::Top);
         self.sync_fields(cx);
         cx.notify()
     }
@@ -757,7 +760,7 @@ impl FilesView {
         window.focus(&self.focus, cx);
         cx.notify();
     }
-    fn key(&mut self, event: &gpui::KeyDownEvent, window: &mut Window, cx: &mut Context<Self>) {
+    fn key(&mut self, event: &KeyDownEvent, window: &mut Window, cx: &mut Context<Self>) {
         if window.default_prevented()
             || self.filter.read(cx).is_composing()
             || self.address.read(cx).is_composing()
@@ -821,7 +824,7 @@ impl FilesView {
                     if let Some(row) = self.tab_mut().step_extend(k.key == "down", true) {
                         self.panes[self.active]
                             .scroll
-                            .scroll_to_item(row, gpui::ScrollStrategy::Nearest);
+                            .scroll_to_item(row, ScrollStrategy::Nearest);
                         self.refresh_preview(cx);
                     }
                 }
@@ -835,7 +838,7 @@ impl FilesView {
                     if let Some(row) = self.tab_mut().step_extend(k.key == "down", false) {
                         self.panes[self.active]
                             .scroll
-                            .scroll_to_item(row, gpui::ScrollStrategy::Nearest);
+                            .scroll_to_item(row, ScrollStrategy::Nearest);
                         self.refresh_preview(cx);
                     }
                 }

@@ -8,7 +8,7 @@ use bd_files::{
     },
     navigation::Visit,
 };
-use gpui::{Context, Focusable, Window};
+use bd_gui::ui::{Context, Focusable, ScrollStrategy, Window};
 use std::{
     ffi::OsStr,
     path::PathBuf,
@@ -57,9 +57,7 @@ impl FilesView {
                             };
                             tab.enter_archive(listing);
                             v.status = format!("Opened {label} ({count} entries{enc}{uns})");
-                            v.panes[pane]
-                                .scroll
-                                .scroll_to_item(0, gpui::ScrollStrategy::Top);
+                            v.panes[pane].scroll.scroll_to_item(0, ScrollStrategy::Top);
                             v.sync_fields(cx);
                         }
                         Err(e) => {

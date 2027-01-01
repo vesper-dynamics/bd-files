@@ -10,7 +10,7 @@ use bd_files::{
     },
     trash::{self, TrashPlan},
 };
-use gpui::{Context, Focusable, Window};
+use bd_gui::ui::{Context, Focusable, Window};
 use std::{
     path::PathBuf,
     sync::{Arc, atomic::AtomicBool},

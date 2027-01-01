@@ -10,7 +10,10 @@ use bd_gui::{
     ActionAvailability, ButtonVariant, Role, action_button, card, col, color, divider_h, row,
     section_label,
 };
-use gpui::{Context, Div, Window, div, prelude::*, px};
+use bd_gui::{
+    prelude::*,
+    ui::{Context, Div, FontWeight, Stateful, Window, div, px},
+};
 
 fn avail(ok: bool) -> ActionAvailability {
     if ok {
@@ -298,7 +301,7 @@ pub(super) fn properties(props: &Properties, cx: &mut Context<FilesView>) -> Div
         .child(
             div()
                 .text_size(px(16.))
-                .font_weight(gpui::FontWeight::SEMIBOLD)
+                .font_weight(FontWeight::SEMIBOLD)
                 .child(props.name.clone()),
         )
         .child(muted(props.path.display().to_string()))
@@ -340,7 +343,7 @@ pub(super) fn context_menu(
     menu: &ContextMenu,
     window: &Window,
     cx: &mut Context<FilesView>,
-) -> gpui::Stateful<Div> {
+) -> Stateful<Div> {
     let vp = window.viewport_size();
     let x = f32::from(menu.position.x).clamp(8., (f32::from(vp.width) - 236.).max(8.));
     let y = f32::from(menu.position.y).clamp(

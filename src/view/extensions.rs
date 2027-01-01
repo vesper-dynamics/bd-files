@@ -7,7 +7,7 @@ use bd_files::{
     trash,
     trash_restore::{self, RestorePlan},
 };
-use gpui::{Context, Window};
+use bd_gui::ui::{Context, Window};
 
 impl FilesView {
     pub(super) fn load_dialog(

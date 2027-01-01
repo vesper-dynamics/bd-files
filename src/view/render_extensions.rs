@@ -2,7 +2,10 @@
 use super::{FilesView, render::muted};
 use bd_files::{associations::Choices, catalog::bytes, drives::Drive, trash_restore::Item};
 use bd_gui::{ButtonVariant, button_variant, col, row};
-use gpui::{Context, Div, div, prelude::*, px};
+use bd_gui::{
+    prelude::*,
+    ui::{Context, Div, div, px},
+};
 
 pub(super) fn trash_list(items: &[Item], cx: &mut Context<FilesView>) -> Div {
     col()
