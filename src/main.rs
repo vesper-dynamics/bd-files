@@ -1,6 +1,6 @@
 //! Explicit GUI entry point, or a synthetic headless paint smoke.
 mod view;
-use bd_gui::ui::{App, AppContext};
+use bd_gui::ui::App;
 use std::path::PathBuf;
 
 fn main() {
@@ -38,64 +38,59 @@ fn main() {
     let start = start
         .or_else(|| std::env::var_os("HOME").map(PathBuf::from))
         .unwrap_or_else(|| PathBuf::from("/"));
-    let app = if headless {
-        bd_gui::headless_application()
-    } else {
-        bd_gui::application()
-    };
     let passed = std::rc::Rc::new(std::cell::Cell::new(false));
     let result = passed.clone();
-    app.run(move |cx: &mut App| {
-        cx.on_window_closed(|cx, _| cx.quit()).detach();
-        bd_gui::start_theme_sync(cx);
-        let Ok(spec) = bd_gui::AppWindowSpec::standard("org.babydragon.files") else {
-            cx.quit();
-            return;
-        };
-        let mut options = spec.options(cx, None);
-        bd_gui::apply_transparent_background(&mut options);
-        let opened = cx.open_window(options, move |window, cx| {
-            window.set_window_title("Baby Dragon Files");
-            cx.new(|cx| view::FilesView::new(start, window, cx))
-        });
-        cx.spawn(async move |cx| {
-            match opened.await {
-                Ok(window) => {
-                    cx.update(|cx| cx.activate(true));
-                    if headless {
-                        // Wait for the background catalog, then paint a real frame.
-                        let mut phase = 0;
-                        for _ in 0..200 {
-                            cx.background_executor()
-                                .timer(std::time::Duration::from_millis(25))
-                                .await;
-                            let ready = cx.update(|app| {
-                                window
-                                    .update(app, |view, w, cx| {
-                                        if services {
-                                            view.smoke_services(&mut phase, w, cx)
-                                        } else {
-                                            view.smoke_ready()
-                                        }
-                                    })
-                                    .unwrap_or(false)
-                            });
-                            if ready {
-                                result.set(true);
-                                break;
+    bd_gui::runtime::RuntimeApp::new()
+        .headless(headless)
+        .run(move |cx: &mut App| {
+            let Ok(opened) = bd_gui::open_standard_window(
+                cx,
+                "org.babydragon.files",
+                "Baby Dragon Files",
+                true,
+                move |window, cx| view::FilesView::new(start, window, cx),
+            ) else {
+                cx.quit();
+                return;
+            };
+            cx.spawn(async move |cx| {
+                match opened.await {
+                    Ok(window) => {
+                        cx.update(|cx| cx.activate(true));
+                        if headless {
+                            // Wait for the background catalog, then paint a real frame.
+                            let mut phase = 0;
+                            for _ in 0..200 {
+                                cx.background_executor()
+                                    .timer(std::time::Duration::from_millis(25))
+                                    .await;
+                                let ready = cx.update(|app| {
+                                    window
+                                        .update(app, |view, w, cx| {
+                                            if services {
+                                                view.smoke_services(&mut phase, w, cx)
+                                            } else {
+                                                view.smoke_ready()
+                                            }
+                                        })
+                                        .unwrap_or(false)
+                                });
+                                if ready {
+                                    result.set(true);
+                                    break;
+                                }
                             }
+                            cx.update(|cx| cx.quit());
                         }
+                    }
+                    Err(e) => {
+                        eprintln!("Cannot open Files: {e}");
                         cx.update(|cx| cx.quit());
                     }
                 }
-                Err(e) => {
-                    eprintln!("Cannot open Files: {e}");
-                    cx.update(|cx| cx.quit());
-                }
-            }
-        })
-        .detach();
-    });
+            })
+            .detach();
+        });
     if headless && !passed.get() {
         eprintln!("File browser smoke did not load fixture");
         std::process::exit(1)
