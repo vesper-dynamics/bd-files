@@ -1,7 +1,7 @@
 //! Scrollable picker dialogs: choices stay tied to the reviewed model.
 use super::{FilesView, render::muted};
 use bd_files::{associations::Choices, catalog::bytes, drives::Drive, trash_restore::Item};
-use bd_gui::{ButtonVariant, button_variant, col, row};
+use bd_gui::{ButtonVariant, button, col, row};
 use bd_gui::{
     prelude::*,
     ui::{Context, Div, div, px},
@@ -30,7 +30,7 @@ pub(super) fn trash_list(items: &[Item], cx: &mut Context<FilesView>) -> Div {
                                 .child(muted(item.deleted.clone())),
                         )
                         .child(
-                            button_variant("restore", "Review restore", ButtonVariant::Secondary)
+                            button("restore", "Review restore", ButtonVariant::Secondary)
                                 .on_click(cx.listener(move |v, _, _, cx| v.review_restore(i, cx))),
                         )
                 })),
@@ -63,13 +63,12 @@ pub(super) fn open_with(choices: &Choices, cx: &mut Context<FilesView>) -> Div {
                         .gap_2()
                         .child(div().flex_1().min_w(px(0.)).child(app.id.clone()))
                         .child(
-                            button_variant("app-open", "Open once", ButtonVariant::Secondary)
-                                .on_click(
-                                    cx.listener(move |v, _, _, cx| v.review_app(&open, false, cx)),
-                                ),
+                            button("app-open", "Open once", ButtonVariant::Secondary).on_click(
+                                cx.listener(move |v, _, _, cx| v.review_app(&open, false, cx)),
+                            ),
                         )
                         .child(
-                            button_variant("app-default", "Set default", ButtonVariant::Secondary)
+                            button("app-default", "Set default", ButtonVariant::Secondary)
                                 .on_click(
                                     cx.listener(move |v, _, _, cx| {
                                         v.review_app(&default, true, cx)
@@ -107,7 +106,7 @@ pub(super) fn drives(items: &[Drive], cx: &mut Context<FilesView>) -> Div {
                                         .child(muted(bytes(item.size))),
                                 )
                                 .child(
-                                    button_variant(
+                                    button(
                                         "drive-effect",
                                         if item.mounts.is_empty() {
                                             "Mount…"
@@ -123,7 +122,7 @@ pub(super) fn drives(items: &[Drive], cx: &mut Context<FilesView>) -> Div {
                         )
                         .children(item.mounts.iter().enumerate().map(|(j, p)| {
                             div().id(("mount", j)).child(
-                                button_variant(
+                                button(
                                     "mount-path",
                                     format!("Browse {}", p.display()),
                                     ButtonVariant::Secondary,

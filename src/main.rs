@@ -41,18 +41,16 @@ fn main() {
     let passed = std::rc::Rc::new(std::cell::Cell::new(false));
     let result = passed.clone();
     bd_gui::runtime::RuntimeApp::new()
-        .headless(headless)
+        .with_headless(headless)
         .run(move |cx: &mut App| {
-            let Ok(opened) = bd_gui::open_standard_window(
-                cx,
-                "org.babydragon.files",
-                "Baby Dragon Files",
-                true,
-                move |window, cx| view::FilesView::new(start, window, cx),
-            ) else {
+            let Ok(spec) = bd_gui::AppWindowSpec::standard("org.babydragon.files") else {
                 cx.quit();
                 return;
             };
+            let spec = spec.with_title("Baby Dragon Files").with_transparent(true);
+            let opened = bd_gui::open_window(cx, &spec, move |window, cx| {
+                view::FilesView::new(start, window, cx)
+            });
             cx.spawn(async move |cx| {
                 match opened.await {
                     Ok(window) => {

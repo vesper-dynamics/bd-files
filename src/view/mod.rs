@@ -18,8 +18,7 @@ use bd_files::{
     trash::TrashPlan,
 };
 use bd_gui::{
-    TextField,
-    interaction::ModalScope,
+    ModalScope, TextField,
     ui::{
         AppContext, Context, Entity, FocusHandle, Focusable, Image, ImageFormat, KeyDownEvent,
         Pixels, Point, ScrollStrategy, SharedString, UniformListScrollHandle, Window,
@@ -174,29 +173,29 @@ impl FilesView {
         };
         let path = initial_dir.to_string_lossy().into_owned();
         let address = cx.new(|cx| {
-            TextField::new("Location", "Absolute folder path", path, 16384, cx)
+            TextField::try_new("Location", "Absolute folder path", path, 16384, cx)
                 .expect("valid location")
         });
         let filter = cx.new(|cx| {
-            TextField::new("Filter", "Filter files…", "", 2048, cx).expect("valid filter")
+            TextField::try_new("Filter", "Filter files…", "", 2048, cx).expect("valid filter")
         });
         let name = cx.new(|cx| {
-            TextField::new("Name", "File or folder name…", "", 1024, cx).expect("valid name")
+            TextField::try_new("Name", "File or folder name…", "", 1024, cx).expect("valid name")
         });
         let archive_dest = cx.new(|cx| {
-            TextField::new("Destination", "Absolute destination folder…", "", 16384, cx)
+            TextField::try_new("Destination", "Absolute destination folder…", "", 16384, cx)
                 .expect("valid archive dest")
         });
         let archive_pass = cx.new(|cx| {
-            TextField::new("Password", "Optional password (never saved)…", "", 512, cx)
+            TextField::try_new("Password", "Optional password (never saved)…", "", 512, cx)
                 .expect("valid archive pass")
         });
         let bulk_find = cx.new(|cx| {
-            TextField::new("Find / Text", "Text, prefix, suffix or base…", "", 512, cx)
+            TextField::try_new("Find / Text", "Text, prefix, suffix or base…", "", 512, cx)
                 .expect("valid bulk find")
         });
         let bulk_replace = cx.new(|cx| {
-            TextField::new(
+            TextField::try_new(
                 "Replace / Start",
                 "Replacement or start number…",
                 "",

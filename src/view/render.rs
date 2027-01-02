@@ -8,14 +8,14 @@ use bd_files::{
     operations::{BatchEffect, Effect},
 };
 use bd_gui::{
-    ActionAvailability, ButtonVariant, Icon, Role, action_button, button_variant, col, color,
-    divider_h, divider_v, drag_spacer, header_menu_dropdown, header_menu_group_button, icon_button,
-    icon_view, keyboard_group,
+    ActionAvailability, ButtonVariant, Icon, Role, action_button, button, col, color, divider_h,
+    divider_v, drag_spacer, header_menu_dropdown, header_menu_group_button, icon_button, icon_view,
+    keyboard_group,
     prelude::*,
     progress_bar, resize_grips, row, section_label, titlebar_shell,
     ui::{
-        AnyElement, Context, Decorations, Div, FontWeight, IntoElement, MouseButton,
-        MouseDownEvent, ObjectFit, Render, SharedString, Stateful, Window, deferred, div, img, px,
+        AnyElement, Context, Div, FontWeight, IntoElement, MouseButton, MouseDownEvent, ObjectFit,
+        Render, SharedString, Stateful, Window, deferred, div, img, px,
     },
 };
 
@@ -56,7 +56,7 @@ pub(super) fn muted(text: impl Into<SharedString>) -> Div {
 
 impl FilesView {
     fn chrome(&self, window: &Window, cx: &mut Context<Self>, navigation: bool) -> Div {
-        let client = matches!(window.window_decorations(), Decorations::Client { .. });
+        let client = bd_gui::is_client_decorated(window);
         let menu_expanded = self.header_menu.is_expanded() && !self.modal.is_open();
         let brand = row()
             .h_full()
@@ -581,11 +581,11 @@ impl FilesView {
                 );
             }
         } else {
-            places = places.child(
-                button_variant("root", "Root", ButtonVariant::Secondary).on_click(cx.listener(
-                    |v, _, _, cx| v.visit(v.active, std::path::PathBuf::from("/"), Visit::Push, cx),
-                )),
-            );
+            places = places.child(button("root", "Root", ButtonVariant::Secondary).on_click(
+                cx.listener(|v, _, _, cx| {
+                    v.visit(v.active, std::path::PathBuf::from("/"), Visit::Push, cx)
+                }),
+            ));
         }
         places = places
             .child(divider_h())
@@ -732,7 +732,7 @@ impl FilesView {
         } else {
             tab.visible.len()
         };
-        let list = bd_gui::interaction::virtual_list(
+        let list = bd_gui::virtual_list(
             if index == 0 {
                 "left-files"
             } else {
@@ -1599,7 +1599,7 @@ impl Render for FilesView {
             .on_key_down(cx.listener(Self::key))
             .size_full()
             .when(
-                matches!(window.window_decorations(), Decorations::Client { .. })
+                bd_gui::is_client_decorated(window)
                     && !window.is_maximized()
                     && !window.is_fullscreen(),
                 |d| d.rounded_xl().overflow_hidden(),
