@@ -6,7 +6,7 @@
 
 Part of [Baby Dragon](https://github.com/vesper-dynamics/baby-dragon), built in Rust using GPUI, shared suite components, and the system `libarchive` library.
 
-**Status:** active development (0.5.0-dev). Everyday folder browsing, multi-selection, recursive copy/move, bulk rename, bookmarks, properties, and full built-in archive management work; physical removable-device testing and cross-volume Trash remain ongoing.
+**Status:** active development (0.5.0). Everyday folder browsing, multi-selection, recursive copy/move, bulk rename, bookmarks, properties, and full built-in archive management work; physical removable-device testing and cross-volume Trash remain ongoing.
 
 ![Baby Dragon Files showing a synthetic project directory, familiar Places icons and compact navigation](assets/screenshots/main.png)
 

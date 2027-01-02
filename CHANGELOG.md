@@ -1,6 +1,6 @@
 # Changelog
 
-## 0.5.0-dev
+## 0.5.0
 
 - Bind reviewed operation fields immutably; retain recoverable Trash metadata for long colliding names.
 

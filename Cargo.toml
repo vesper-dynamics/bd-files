@@ -1,6 +1,6 @@
 [package]
 name = "bd-files"
-version = "0.5.0-dev"
+version = "0.5.0"
 edition = "2024"
 license = "MIT"
 publish = false
@@ -8,9 +8,9 @@ description = "Native folder-first Baby Dragon file manager"
 repository = "https://github.com/vesper-dynamics/bd-files"
 
 [dependencies]
-bd-gui = { version = "=0.5.0-dev", path = "../bd-gui" }
-bd-search = { version = "=0.5.0-dev", path = "../bd-search" }
-libarchive-ffi = { version = "=0.5.0-dev", path = "libarchive-ffi" }
+bd-gui = { version = "^0.5.0", path = "../bd-gui" }
+bd-search = { version = "^0.5.0", path = "../bd-search" }
+libarchive-ffi = { version = "^0.5.0", path = "libarchive-ffi" }
 rustix = { version = "=1.1.7", features = ["fs", "process"] }
 tempfile = "3"
 image = { version = "=0.25.10", default-features = false, features = ["png","jpeg","webp"] }
