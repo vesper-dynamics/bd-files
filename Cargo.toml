@@ -8,8 +8,8 @@ description = "Native folder-first Baby Dragon file manager"
 repository = "https://github.com/vesper-dynamics/bd-files"
 
 [dependencies]
-bd-gui = { version = "^0.6.0", path = "../bd-gui" }
-bd-search = { version = "^0.5.0", path = "../bd-search" }
+bd-gui = { version = "^0.7.0", path = "../bd-gui" }
+bd-search = { version = "^0.6.0", path = "../bd-search" }
 libarchive-ffi = { version = "^0.5.0", path = "libarchive-ffi" }
 rustix = { version = "=1.1.7", features = ["fs", "process"] }
 tempfile = "3"

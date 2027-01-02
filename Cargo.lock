@@ -538,7 +538,7 @@ dependencies = [
 
 [[package]]
 name = "bd-gui"
-version = "0.6.0"
+version = "0.7.0"
 dependencies = [
  "accesskit",
  "bd-theme",
@@ -550,7 +550,7 @@ dependencies = [
 
 [[package]]
 name = "bd-search"
-version = "0.5.0"
+version = "0.6.0"
 dependencies = [
  "nucleo-matcher",
  "regex",
@@ -567,7 +567,7 @@ dependencies = [
 
 [[package]]
 name = "bd-ui"
-version = "0.6.0"
+version = "0.7.0"
 
 [[package]]
 name = "bit-set"

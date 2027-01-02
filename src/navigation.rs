@@ -70,7 +70,7 @@ impl ArchiveTab {
             Err(e) => {
                 self.selected.clear();
                 self.focus = None;
-                return Some(e.into());
+                return Some(e.to_string());
             }
         };
         let mut hits = Vec::new();
@@ -364,7 +364,7 @@ impl Tab {
         let query = match bd_search::Query::parse(&self.filter) {
             Ok(q) => q,
             Err(e) => {
-                self.error = Some(e.into());
+                self.error = Some(e.to_string());
                 self.clear_selection();
                 return;
             }
